@@ -1,4 +1,4 @@
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 /// <summary>
 /// Endereço e chave pública do projeto Supabase (seção "Supabase" da configuração).

@@ -3,7 +3,7 @@ using System.Text.Json;
 using Supabase.Gotrue;
 using Supabase.Gotrue.Interfaces;
 
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 /// <summary>
 /// Entrega ao cliente do Supabase um lugar para guardar a sessão. Só grava quando o usuário

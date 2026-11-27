@@ -1,6 +1,6 @@
 using GestaoPagamentos.Application.Autenticacao;
 using GestaoPagamentos.Infrastructure;
-using GestaoPagamentos.Infrastructure.Nuvem;
+using GestaoPagamentos.Nuvem;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Supabase.Gotrue;

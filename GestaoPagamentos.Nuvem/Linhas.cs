@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 // Uma linha de cada tabela do Supabase, com os nomes de coluna em snake_case.
 // Os campos user_id ficam de fora: o banco os preenche com o usuário logado.

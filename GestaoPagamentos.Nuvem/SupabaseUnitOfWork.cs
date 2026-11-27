@@ -5,7 +5,7 @@ using GestaoPagamentos.Domain.Devedores;
 using GestaoPagamentos.Domain.Dividas;
 using GestaoPagamentos.Domain.Notificacoes;
 
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 public sealed class SupabaseUnitOfWorkFactory(IApiSupabase api) : IUnitOfWorkFactory
 {

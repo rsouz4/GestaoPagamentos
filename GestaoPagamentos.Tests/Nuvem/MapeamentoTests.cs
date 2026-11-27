@@ -3,7 +3,7 @@ using GestaoPagamentos.Domain.Configuracoes;
 using GestaoPagamentos.Domain.Devedores;
 using GestaoPagamentos.Domain.Dividas;
 using GestaoPagamentos.Domain.Notificacoes;
-using GestaoPagamentos.Infrastructure.Nuvem;
+using GestaoPagamentos.Nuvem;
 
 namespace GestaoPagamentos.Tests.Nuvem;
 

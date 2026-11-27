@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
-using GestaoPagamentos.Infrastructure.Nuvem;
+using GestaoPagamentos.Nuvem;
 
 namespace GestaoPagamentos.Tests.Nuvem;
 

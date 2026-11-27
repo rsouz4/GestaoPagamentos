@@ -23,6 +23,7 @@
     <ProjectReference Include="..\GestaoPagamentos.Domain\GestaoPagamentos.Domain.csproj" />
     <ProjectReference Include="..\GestaoPagamentos.Application\GestaoPagamentos.Application.csproj" />
     <ProjectReference Include="..\GestaoPagamentos.Infrastructure\GestaoPagamentos.Infrastructure.csproj" />
+    <ProjectReference Include="..\GestaoPagamentos.Nuvem\GestaoPagamentos.Nuvem.csproj" />
   </ItemGroup>
 
 </Project>

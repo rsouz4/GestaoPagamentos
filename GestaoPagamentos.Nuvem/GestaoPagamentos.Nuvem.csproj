@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Acesso aos dados e ao login pela nuvem (Supabase). Sem EF Core, SQLite nem Playwright,
+       para poder ser usado também por um app de navegador (PWA) além do WPF. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\GestaoPagamentos.Application\GestaoPagamentos.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Supabase" Version="8.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GestaoPagamentos.Tests" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

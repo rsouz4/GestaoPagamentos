@@ -47,10 +47,11 @@ Definido em [`db/supabase/01_schema.sql`](../db/supabase/01_schema.sql), espelha
 
 ## Decisões em aberto
 
-- **A. Interface do celular.** Opções: (1) PWA Blazor WASM nova, reaproveitando `Domain` e `Application` e reescrevendo as telas em Razor, mantendo o WPF em XAML (proposta); (2) migrar também o WPF para Blazor Hybrid, o que é reescrever as duas UIs; (3) app nativo, que exige Mac e conta Apple (US$ 99/ano). A spec original assumia Blazor já existente, o que não é verdade.
 - **D. Risco de bloqueio do número** pela automação do WhatsApp. A automação segue ativa com intervalo de 40 s, mas o botão manual (wa.me) continua como alternativa e é a opção sem risco. Pendente: decidir se a automação fica ligada por padrão ou opcional, e definir um limite diário de envios.
 
 ## Decisões tomadas
+
+- **A. Interface do celular (27/11/2026):** PWA Blazor WebAssembly nova, reaproveitando `Domain` e `Application` e reescrevendo só as telas em Razor; o WPF continua em XAML. Fica descartado migrar o WPF para Blazor ou fazer app nativo (exigiria Mac e conta Apple de US$ 99 por ano).
 
 - **B. Como o WPF acessa o Supabase (25/11/2026):** pela biblioteca cliente do Supabase (a API REST automática, PostgREST), com login e RLS. Fica descartado ligar o EF Core/Npgsql direto ao Postgres: exigiria a senha do banco no computador, ignoraria Auth/RLS e não funcionaria na PWA. O acesso a dados passa a ser uma interface (`IUnitOfWorkFactory`), com o EF Core/SQLite como implementação atual e uma implementação Supabase a escrever no passo 3.
 
@@ -78,7 +79,12 @@ Definido em [`db/supabase/01_schema.sql`](../db/supabase/01_schema.sql), espelha
 
    **Etapa 4 (troca):** a chave `Armazenamento:Modo` (`Sqlite`, padrão, ou `Supabase`) escolhe onde ficam os dados; `Supabase` exige `Autenticacao:Modo = Supabase`. Antes de trocar, os 75 testes dos serviços devem passar também contra o Supabase (`GESTAO_TESTES_ARMAZENAMENTO=Supabase`, com a conta de teste; ver `ContratoSupabase.cs`). Esses testes apagam todos os dados da conta usada e só aceitam e-mails que começam com `teste@`.
 4. **Importar os dados:** `dotnet run db/tools/ExportarSqlite.cs -- <db> <user_id> db/import/02_import.sql`, revisar e rodar o `.sql` no SQL Editor; conferir os totais por devedor com a consulta ao final do arquivo. *(Script pronto.)*
-5. **PWA Blazor WebAssembly** reaproveitando `Domain`/`Application`, hospedada em site estático e instalada no iPhone. Depende da decisão A. Testar cedo no iPhone.
+5. **PWA Blazor WebAssembly** reaproveitando `Domain`/`Application`, hospedada em site estático e instalada no iPhone. Decisão A tomada. Etapas:
+   - **5.1 (feita em 27/11/2026):** o código do Supabase saiu da `Infrastructure` para o projeto `GestaoPagamentos.Nuvem`, sem EF Core, SQLite, Playwright nem nada de Windows, para servir ao WPF e à PWA. O registro fica em `AddSupabaseAutenticacao` e `AddSupabaseArmazenamento`. `Domain`, `Application` e `Nuvem` são os três projetos que a PWA vai usar.
+   - **5.2:** criar o projeto Blazor WebAssembly com manifesto e service worker (instalável), tela de login e a sessão guardada no armazenamento do navegador (no lugar do arquivo protegido pelo Windows).
+   - **5.3:** telas, em ordem de utilidade no celular: vencimentos e atrasos, devedores, dívidas com registro de pagamento e notificações com o botão wa.me. O envio automático continua só no PC.
+   - **5.4:** publicar cedo em Cloudflare Pages ou GitHub Pages e testar num iPhone de verdade a cada etapa (HTTPS é obrigatório para instalar a PWA).
+   - **Cuidados:** carregar os dados de cultura completos para o formato brasileiro de valores e datas, que aumenta um pouco o tamanho do app; confirmar que o cliente do Supabase roda no navegador.
    - Desenvolvimento: DevTools do Chrome/Edge no modo dispositivo, Playwright com WebKit e perfil iPhone como checagem extra. Simulador de iOS só existe em Mac.
    - Validar num iPhone real a cada etapa (instalação pela tela inicial, áreas seguras, sessão de login, link wa.me abrindo o WhatsApp). HTTPS é obrigatório para instalar a PWA, então publicar cedo em Cloudflare Pages ou GitHub Pages, ou usar um túnel para o servidor local.
 6. **Adaptar o fluxo de envio do Playwright** existente (geração da fila e envio ao abrir o app) para ler `notificacoes`/`parcelas` e gravar o resultado no Supabase, conforme a decisão C.
@@ -87,6 +93,7 @@ Definido em [`db/supabase/01_schema.sql`](../db/supabase/01_schema.sql), espelha
 
 ## Próximos passos
 
-- Passo 3: escrever a implementação Supabase (item B decidido). A decisão A (interface do celular) só trava o passo 5, e a D não bloqueia nada agora.
+- Validar o passo 3: rodar de novo os testes contra o Supabase (a rodada anterior teve 9 falhas, já corrigidas) e trocar `Armazenamento:Modo` para `Supabase`.
+- Passo 5.2: criar o projeto da PWA. A decisão D (WhatsApp) não bloqueia nada agora.
 - Criar o projeto Supabase, rodar o passo 1 e criar o usuário.
 - Gerar e rodar a importação (passo 4) com o `user_id` real.

@@ -1,4 +1,4 @@
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 /// <summary>
 /// Cria uma única vez o cliente do Supabase e o reaproveita (um cliente novo a cada operação

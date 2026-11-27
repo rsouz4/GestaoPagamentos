@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 /// <summary>
 /// Acesso à API REST que o Supabase gera para as tabelas (PostgREST). Os caminhos são relativos a

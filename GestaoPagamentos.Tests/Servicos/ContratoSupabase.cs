@@ -1,7 +1,7 @@
 using GestaoPagamentos.Tests.Autenticacao;
 using System.Text.Json;
 using GestaoPagamentos.Application.Persistence;
-using GestaoPagamentos.Infrastructure.Nuvem;
+using GestaoPagamentos.Nuvem;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GestaoPagamentos.Tests.Servicos;

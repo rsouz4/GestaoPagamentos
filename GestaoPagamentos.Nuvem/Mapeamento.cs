@@ -4,7 +4,7 @@ using GestaoPagamentos.Domain.Devedores;
 using GestaoPagamentos.Domain.Dividas;
 using GestaoPagamentos.Domain.Notificacoes;
 
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 /// <summary>
 /// Recria entidades do Domain a partir do banco. Elas têm construtor e setters privados (só o Domain

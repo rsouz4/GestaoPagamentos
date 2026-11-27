@@ -5,7 +5,7 @@ using GestaoPagamentos.Domain.Devedores;
 using GestaoPagamentos.Domain.Dividas;
 using GestaoPagamentos.Domain.Notificacoes;
 
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 /// <summary>
 /// Faz o que o EF Core fazia sozinho: lembra como cada entidade estava quando foi lida e, ao salvar,

@@ -2,7 +2,7 @@ using GestaoPagamentos.Application.Autenticacao;
 using GestaoPagamentos.Application.Notificacoes;
 using GestaoPagamentos.Application.Persistence;
 using GestaoPagamentos.Infrastructure.Notificacoes;
-using GestaoPagamentos.Infrastructure.Nuvem;
+using GestaoPagamentos.Nuvem;
 using GestaoPagamentos.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -40,10 +40,7 @@ public static class DependencyInjection
         var autenticaComSupabase = string.Equals(modoAutenticacao, "Supabase", StringComparison.OrdinalIgnoreCase);
         if (autenticaComSupabase)
         {
-            services.AddSingleton(configuration.GetSection("Supabase").Get<SupabaseConfig>() ?? new SupabaseConfig());
-            services.AddSingleton<SessaoPersistenteSupabase>();
-            services.AddSingleton<ClienteSupabase>();
-            services.AddSingleton<IAuthService, SupabaseAuthService>();
+            services.AddSupabaseAutenticacao(configuration.GetSection("Supabase").Get<SupabaseConfig>() ?? new SupabaseConfig());
         }
         else
         {
@@ -58,11 +55,7 @@ public static class DependencyInjection
                 throw new InvalidOperationException(
                     "Armazenamento:Modo = Supabase exige Autenticacao:Modo = Supabase.");
 
-            services.AddSingleton<IApiSupabase>(provedor => new ApiSupabase(
-                provedor.GetRequiredService<ClienteSupabase>(),
-                provedor.GetRequiredService<SupabaseConfig>(),
-                new HttpClient()));
-            services.AddSingleton<IUnitOfWorkFactory, SupabaseUnitOfWorkFactory>();
+            services.AddSupabaseArmazenamento();
         }
         else
         {

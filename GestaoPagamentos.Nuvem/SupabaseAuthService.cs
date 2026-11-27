@@ -3,7 +3,7 @@ using GestaoPagamentos.Application.Common;
 using Microsoft.Extensions.Logging;
 using Supabase.Gotrue.Exceptions;
 
-namespace GestaoPagamentos.Infrastructure.Nuvem;
+namespace GestaoPagamentos.Nuvem;
 
 public sealed class SupabaseAuthService(
     ClienteSupabase cliente,
