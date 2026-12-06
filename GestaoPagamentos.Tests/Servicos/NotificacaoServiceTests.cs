@@ -362,7 +362,7 @@ public sealed class NotificacaoServiceTests : IDisposable
         }
 
         var iniciou = false;
-        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero, _ => iniciou = true);
+        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero, _ => { iniciou = true; return Task.CompletedTask; });
 
         Assert.True(r.NaoAutenticado);
         Assert.Equal(3, r.Total);
@@ -383,7 +383,7 @@ public sealed class NotificacaoServiceTests : IDisposable
         await _a.CriarDividaAsync(devedor, diasAteVencimento: 2); // Lembrete: fora do envio automático
 
         int? anunciados = null;
-        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero, q => anunciados = q);
+        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero, q => { anunciados = q; return Task.CompletedTask; });
 
         Assert.False(r.NaoAutenticado);
         Assert.Equal(2, r.Total);

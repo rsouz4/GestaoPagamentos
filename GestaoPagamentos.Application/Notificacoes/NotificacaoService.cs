@@ -225,11 +225,11 @@ public sealed class NotificacaoService(
     /// <paramref name="intervaloEntreEnvios"/> entre eles. Antes de enviar, confirma que o WhatsApp Web está
     /// logado; se não estiver, para sem tentar nenhum aviso (todos continuam pendentes).
     /// </summary>
-    /// <param name="aoIniciar">Chamado com a quantidade de avisos, depois de confirmado o login.</param>
+    /// <param name="aoIniciar">Chamado com a quantidade de avisos, depois de confirmado o login e antes do primeiro envio.</param>
     public async Task<AutoEnvioResultado> EnviarPendentesViaWhatsAppWebAsync(
         IWhatsAppAutomationService automationService,
         TimeSpan intervaloEntreEnvios,
-        Action<int>? aoIniciar = null,
+        Func<int, Task>? aoIniciar = null,
         CancellationToken ct = default)
     {
         await GerarAsync(ct);
@@ -249,7 +249,8 @@ public sealed class NotificacaoService(
             return new AutoEnvioResultado(pendentes.Count, 0, 0, true, false);
         }
 
-        aoIniciar?.Invoke(pendentes.Count);
+        if (aoIniciar is not null)
+            await aoIniciar(pendentes.Count);
 
         var enviadas = 0;
         var falhadas = 0;

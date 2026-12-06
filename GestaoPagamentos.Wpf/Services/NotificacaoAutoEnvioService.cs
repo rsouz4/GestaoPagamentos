@@ -1,5 +1,6 @@
 using GestaoPagamentos.Application.Notificacoes;
 using GestaoPagamentos.Infrastructure.Notificacoes;
+using GestaoPagamentos.Wpf.Common;
 using GestaoPagamentos.Wpf.Shell;
 using Microsoft.Extensions.Logging;
 
@@ -9,9 +10,17 @@ public sealed class NotificacaoAutoEnvioService(
     NotificacaoService notificacaoService,
     IWhatsAppAutomationService automationService,
     AppEvents appEvents,
+    IDialogService dialogs,
     PlaywrightWhatsAppConfig whatsAppConfig,
     ILogger<NotificacaoAutoEnvioService> logger)
 {
+    /// <summary>Quanto tempo cada toast fica na tela (o da janela principal fecha em 5 s).</summary>
+    private static readonly TimeSpan TempoDoToast = TimeSpan.FromSeconds(5);
+
+    private const string MensagemSessaoNaoAberta =
+        "Não foi possível abrir a página do WhatsApp Web. " +
+        "Abra e feche o aplicativo para autenticar o número do WhatsApp.";
+
     private static readonly SemaphoreSlim _semaphore = new(1, 1);
     private bool _executando;
 
@@ -42,8 +51,13 @@ public sealed class NotificacaoAutoEnvioService(
             var resultado = await notificacaoService.EnviarPendentesViaWhatsAppWebAsync(
                 automationService,
                 whatsAppConfig.IntervaloEntreEnvios,
-                quantidade =>
+                async quantidade =>
                 {
+                    appEvents.MostrarToast("✅ WhatsApp autenticado com sucesso");
+
+                    // Um toast novo troca o anterior na hora; espera o de login terminar de aparecer.
+                    await Task.Delay(TempoDoToast, ct);
+
                     logger.LogInformation("Iniciando envio automático de {Quantidade} notificação(ões)", quantidade);
                     appEvents.MostrarToast($"🤖 Enviando {quantidade} notificação(ões) automaticamente...");
                 },
@@ -57,8 +71,11 @@ public sealed class NotificacaoAutoEnvioService(
 
             if (resultado.NaoAutenticado)
             {
-                appEvents.MostrarToast(
-                    $"⚠️ WhatsApp Web não está logado. {resultado.Total} aviso(s) continuam pendentes; escaneie o QR Code na próxima vez.");
+                appEvents.MostrarToast($"⚠️ WhatsApp Web não está logado. {resultado.Total} aviso(s) continuam pendentes.");
+
+                // O popup bloqueia até o OK, então vai para a thread da tela sem segurar o fim do auto-envio.
+                _ = System.Windows.Application.Current.Dispatcher.InvokeAsync(
+                    () => dialogs.Aviso(MensagemSessaoNaoAberta, "WhatsApp Web"));
                 return;
             }
 
