@@ -1,16 +1,22 @@
 # Gestão de Pagamentos
 
-Aplicação desktop Windows para controle de empréstimos, parcelas, pagamentos e cobranças via WhatsApp.
+Controle de empréstimos, parcelas, pagamentos e cobranças via WhatsApp, em dois aplicativos que compartilham os mesmos dados:
+
+- **Desktop (WPF, Windows):** o app completo, com a automação do WhatsApp Web.
+- **Celular (PWA em Blazor WebAssembly):** instalado pelo navegador (Safari no iPhone, Chrome no Android), sem loja de aplicativos. Tem todas as telas de dados e envia cobranças por link `wa.me`.
+
+Os dados podem ficar em um arquivo SQLite local (modo padrão, só no PC) ou no **Supabase** (nuvem), que é o que permite ver o mesmo saldo no PC e no celular.
 
 ## Stack
 
 | Camada | Tecnologia |
 | --- | --- |
 | Runtime | .NET 10 (`net10.0` / `net10.0-windows`) |
-| UI | WPF + MVVM (CommunityToolkit.Mvvm 8.4) |
+| Desktop | WPF + MVVM (CommunityToolkit.Mvvm 8.4) |
+| Celular | Blazor WebAssembly (PWA: manifest e service worker), cultura pt-BR |
 | Host / DI / Logging | Microsoft.Extensions.Hosting, DependencyInjection, Logging (provider em memória próprio) |
-| Persistência | EF Core 10 + SQLite (`%LOCALAPPDATA%\GestaoPagamentos\gestao_pagamentos.db`) |
-| Automação WhatsApp | Microsoft.Playwright 1.64 |
+| Persistência | EF Core 10 + SQLite (`%LOCALAPPDATA%\GestaoPagamentos\gestao_pagamentos.db`) **ou** Supabase (Postgres + Auth + RLS) |
+| Automação WhatsApp | Microsoft.Playwright 1.64 (só no desktop) |
 | Testes | xUnit 2.9, Moq 4.21, coverlet |
 
 ## Arquitetura
@@ -19,11 +25,42 @@ Aplicação desktop Windows para controle de empréstimos, parcelas, pagamentos 
 GestaoPagamentos.Domain          Entidades, enums e regras de cálculo puras
 GestaoPagamentos.Application     Casos de uso e abstrações (IClock, repositórios)
 GestaoPagamentos.Infrastructure  EF Core/SQLite, migrations, integração Playwright
+GestaoPagamentos.Nuvem           Acesso ao Supabase (login e leitura/gravação por REST), usado pelo WPF e pelo PWA
 GestaoPagamentos.Wpf             Shell, Views/ViewModels por feature, composição do Host
+GestaoPagamentos.Pwa             App do celular (Blazor WebAssembly) reaproveitando Domain, Application e Nuvem
 GestaoPagamentos.Tests           Testes unitários
+db/supabase                      Scripts SQL do banco (tabelas, RLS e funções)
 ```
 
-Telas: **Dashboard**, **Devedores**, **Dívidas**, **Notificações**, **Logs** e **Configurações**.
+Telas do desktop: **Dashboard**, **Devedores**, **Dívidas**, **Notificações**, **Logs** e **Configurações**.
+
+Telas do celular (abas): **Início**, **Dívidas**, **Devedores**, **Avisos** e **Ajustes**.
+- **Dívidas:** cartões com emprestado, total, falta pagar, progresso, data do empréstimo e prazo colorido; filtro por status e por devedor. O detalhe mostra o saldo com multa, juros, datas (emprestado, 1º e último vencimento), contato por WhatsApp/ligação, parcelas em calendário, pagamentos, renovação com juros, ajuste da taxa e cancelamento.
+- **Devedores:** totais por pessoa (dívidas ativas, emprestado, falta pagar, próximo vencimento) e atalhos para as dívidas e o WhatsApp.
+- **Nova dívida:** simulação do total com juros e do cronograma de parcelas antes de salvar.
+
+## Dados na nuvem (Supabase)
+
+- Seis tabelas (`devedores`, `dividas`, `parcelas`, `pagamentos`, `notificacoes`, `configuracoes`), todas com RLS por `user_id = auth.uid()`: cada conta enxerga só os próprios dados. Scripts em `db/supabase/` (`01_schema.sql`, `02_funcoes.sql`).
+- As regras de negócio (juros, multa, status) ficam em C# no Domain. O banco só guarda os dados; as gravações compostas passam pela função `aplicar_mudancas`.
+- Os aplicativos usam a chave **publicável** (anon) do Supabase. Nunca coloque a chave de serviço (`service_role`) no código nem em arquivos de configuração dos apps.
+- Login por e-mail e senha. Exige internet; não há modo offline.
+- No plano gratuito o projeto é pausado após cerca de 7 dias sem uso; é preciso restaurá-lo pelo painel do Supabase.
+- Detalhes da migração e decisões: [docs/Spec-Migracao-Supabase.md](docs/Spec-Migracao-Supabase.md).
+
+### Configuração local do desktop
+
+O `appsettings.json` do WPF traz o padrão (SQLite, sem login). Para usar o Supabase, crie `%LOCALAPPDATA%\GestaoPagamentos\appsettings.Local.json` (fica fora do repositório):
+
+```json
+{
+  "Autenticacao": { "Modo": "Supabase" },
+  "Armazenamento": { "Modo": "Supabase" },
+  "Supabase": { "Url": "https://SEU-PROJETO.supabase.co", "AnonKey": "SUA-CHAVE-PUBLICAVEL" }
+}
+```
+
+`Armazenamento:Modo = Supabase` exige `Autenticacao:Modo = Supabase`. Os dados antigos do SQLite não são migrados automaticamente. O PWA lê a URL e a chave de `GestaoPagamentos.Pwa/wwwroot/appsettings.json`.
 
 ## Regras de negócio
 
@@ -71,6 +108,8 @@ Telas: **Dashboard**, **Devedores**, **Dívidas**, **Notificações**, **Logs** 
 - Uma notificação por tipo/parcela; gerar atraso descarta lembretes pendentes; quitação descarta pendentes.
 - A mensagem é congelada na geração; marcada como enviada ao abrir a conversa (não confirma entrega/leitura).
 - Envio em lote com intervalo configurável (padrão 1.500 ms), ignora telefones inválidos; cancelável.
+- **Envio automático (desktop):** ao abrir o WPF, as notificações de **Atraso** e **Vencimento** pendentes são enviadas pelo WhatsApp Web via Playwright, com 40 s entre mensagens (`WhatsAppAutomation:IntervaloEntreEnvios`). Por isso o PC só precisa estar ligado para processar a fila. Na primeira vez, e quando a sessão guardada expira, o WhatsApp Web abre visível para escanear o QR Code (veja [WHATSAPP_SESSION_SETUP.md](WHATSAPP_SESSION_SETUP.md) e [WHATSAPP_AUTOMATION.md](WHATSAPP_AUTOMATION.md)). A automação de conta pessoal pode violar os termos do WhatsApp e há risco de bloqueio do número.
+- **Celular:** o PWA gera e lista os avisos, mas o envio é manual: o botão abre a conversa pelo link `wa.me` com a mensagem pronta.
 
 ### Configurações
 - Antecedência do lembrete, intervalo do lote e modelos de mensagem com marcadores `{Nome}`, `{Valor}`, `{Descricao}`, `{Vencimento}`.
@@ -80,13 +119,29 @@ Telas: **Dashboard**, **Devedores**, **Dívidas**, **Notificações**, **Logs** 
 
 ```powershell
 dotnet build GestaoPagamentos.slnx
-dotnet test
+dotnet test GestaoPagamentos.Tests/GestaoPagamentos.Tests.csproj
 dotnet run --project GestaoPagamentos.Wpf
 ```
 
+### PWA (celular)
+
+```powershell
+# no PC, em http://localhost:5133
+dotnet run --project GestaoPagamentos.Pwa --launch-profile http
+
+# acessível pelo celular na mesma rede Wi-Fi (troque pelo IP do PC; libere a porta no firewall)
+dotnet run --project GestaoPagamentos.Pwa --no-launch-profile --urls http://0.0.0.0:5134 -- --environment Development
+```
+
+Preencha `Supabase:Url` e `Supabase:AnonKey` em `GestaoPagamentos.Pwa/wwwroot/appsettings.json` antes de entrar. Para uso fora de casa é preciso publicar o PWA em um host estático com HTTPS (por exemplo Cloudflare Pages); essa etapa ainda não foi feita. O iPhone só instala o PWA ("Adicionar à Tela de Início") por HTTPS.
+
+### Testes contra o Supabase real
+
+`db/tools/rodar-testes-supabase.ps1` roda os testes dos serviços no Supabase de verdade, com uma conta de teste cujo e-mail começa com `teste@`. **Cada teste apaga todos os dados dessa conta**; nunca use a conta de uso real. A senha é pedida na hora e não é gravada.
+
 ## Limitações
 - Sem edição de valores/vencimentos após criação, descontos ou taxas individuais.
-- Sem backup automático nem sincronização entre máquinas; para backup, feche o app e copie a pasta de dados.
-- Pagamentos e envios WhatsApp dependem de confirmação manual.
+- Sem modo offline: com o Supabase, os dois apps precisam de internet. No modo SQLite não há sincronização entre máquinas; para backup, feche o app e copie a pasta de dados.
+- Pagamentos dependem de confirmação manual; no celular o envio do WhatsApp também é manual. O envio automático só acontece no desktop, com o PC ligado.
 
 > Este documento descreve o software e não substitui o contrato com o devedor nem avaliação jurídica das cobranças.
