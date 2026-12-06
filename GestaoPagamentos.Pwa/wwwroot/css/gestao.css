@@ -209,3 +209,116 @@ summary { cursor: pointer; color: var(--azul); min-height: 32px; }
     max-width: 480px; margin: 0 auto; padding: 12px 16px; border-radius: 12px;
     background: var(--azul-escuro); color: #fff; text-align: center; box-shadow: 0 6px 20px rgba(15, 23, 42, .3);
 }
+
+/* ---------- Dívidas, devedores e datas ---------- */
+
+.rotulo { display: block; color: var(--suave); font-size: .76rem; text-transform: uppercase; letter-spacing: .03em; }
+
+.avatar {
+    flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: hsl(var(--matiz, 220) 70% 92%); color: hsl(var(--matiz, 220) 55% 28%);
+    font-weight: 700; font-size: .95rem; letter-spacing: .02em;
+}
+.avatar.grande { width: 56px; height: 56px; font-size: 1.15rem; }
+
+.progresso { height: 8px; border-radius: 999px; background: #DBEAFE; overflow: hidden; margin: 12px 0 6px; }
+.progresso > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--azul), #10B981); }
+
+.prazo {
+    display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600;
+    background: #E2E8F0; color: #334155;
+}
+.prazo.perigo { background: #FFE4E6; color: var(--perigo); }
+.prazo.aviso { background: #FEF3C7; color: #92400E; }
+
+/* Lista de dívidas */
+.resumo-lista {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; padding: 14px 16px;
+    border-radius: 14px; color: #fff; background: linear-gradient(135deg, var(--azul-escuro), var(--azul));
+}
+.resumo-lista .rotulo, .resumo-lista .suave { color: rgba(255, 255, 255, .8); }
+.resumo-lista strong { display: block; font-size: 1.3rem; margin: 2px 0; }
+
+.filtro-ativo {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;
+    padding: 10px 14px; border-radius: 12px; background: #DBEAFE; font-size: .92rem;
+}
+
+.vazio { text-align: center; padding: 32px 16px; color: var(--suave); }
+.vazio-icone { font-size: 2.4rem; display: block; margin-bottom: 4px; }
+
+a.divida { display: block; text-decoration: none; color: inherit; }
+.divida-topo { display: flex; align-items: center; gap: 12px; }
+.divida-quem { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.divida-quem strong, .divida-quem .suave { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.divida-valores, .grade-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.divida-valores strong, .grade-3 strong { display: block; font-size: .98rem; margin-top: 2px; }
+.divida-valores .destaque strong { color: var(--azul-escuro); font-size: 1.05rem; }
+
+.divida-datas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .86rem; color: var(--suave); }
+.divida-datas strong { color: var(--texto); font-weight: 600; }
+
+/* Detalhe da dívida */
+.hero { padding: 16px; }
+.hero-nome { font-size: 1.1rem; }
+.hero-valor { margin-top: 16px; }
+.hero-valor strong { display: block; font-size: 2rem; line-height: 1.15; color: var(--azul-escuro); }
+.legenda { margin: 0 0 4px; }
+.grade-3 { padding-top: 12px; border-top: 1px solid var(--borda); }
+
+.datas { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--borda); display: grid; gap: 6px; }
+.datas > div { display: flex; justify-content: space-between; gap: 8px; }
+.datas dt { color: var(--suave); font-size: .9rem; }
+.datas dd { margin: 0; font-weight: 600; }
+
+.nota { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--fundo); font-size: .92rem; }
+.contato { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* Parcelas com calendário */
+.parcela-cabecalho { display: flex; align-items: center; gap: 12px; }
+.parcela-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.parcela-valor { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.parcela-corpo { padding-bottom: 4px; }
+
+.data-tile {
+    flex: 0 0 auto; width: 48px; padding: 5px 0 6px; border-radius: 10px; text-align: center;
+    background: #E2E8F0; color: #334155; line-height: 1;
+}
+.data-tile .dia { display: block; font-size: 1.25rem; font-weight: 700; }
+.data-tile .mes { display: block; margin-top: 3px; font-size: .64rem; font-weight: 700; letter-spacing: .06em; }
+.data-tile.ok { background: #D1FAE5; color: var(--sucesso); }
+.data-tile.perigo { background: #FFE4E6; color: var(--perigo); }
+.data-tile.aviso { background: #FEF3C7; color: #92400E; }
+.data-tile.pequeno { width: 40px; }
+.data-tile.pequeno .dia { font-size: 1.05rem; }
+
+.pagamento-info { flex: 1; min-width: 0; }
+.pagamento { gap: 12px; }
+
+.campo-moeda { display: flex; align-items: stretch; }
+.campo-moeda > span {
+    display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--borda); border-right: 0;
+    border-radius: 10px 0 0 10px; background: var(--fundo); color: var(--suave); font-weight: 600;
+}
+.campo-moeda input { border-radius: 0 10px 10px 0 !important; font-size: 1.1rem !important; font-weight: 600; }
+.atalhos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.atalhos .chip { min-height: 34px; padding: 0 12px; font-size: .88rem; }
+
+.ajuste { margin-top: 16px; }
+
+/* Devedores */
+.devedor-linha { display: flex; align-items: center; gap: 12px; }
+.devedor-linha .divida-quem { gap: 2px; }
+.devedor-numeros { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: .86rem; color: var(--suave); }
+.devedor-numeros strong { color: var(--texto); }
+.devedor-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* Nova dívida: simulação do que o devedor vai pagar */
+.simulacao { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: #DBEAFE; }
+.simulacao .grade-3 { border-top: 0; padding-top: 0; margin-top: 0; }
+.simulacao-total strong { display: block; font-size: 1.6rem; color: var(--azul-escuro); }
+.cronograma { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid rgba(37, 99, 235, .25); }
+.cronograma li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: .92rem; }
+.devedor-acoes .botao-leve { flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: .9rem; white-space: nowrap; }

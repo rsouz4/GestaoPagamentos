@@ -1,6 +1,8 @@
 @page "/devedores"
 @inherits PaginaBase
 @inject DevedorService Servico
+@inject DividaService Dividas
+@inject IClock Relogio
 @inject AvisosDoApp Avisos
 @inject Confirmador Confirmacao
 
@@ -62,28 +64,79 @@ else
     }
     else if (_itens.Count == 0)
     {
-        <p class="suave">Nenhum devedor encontrado.</p>
+        <div class="vazio">
+            <span class="vazio-icone" aria-hidden="true">👤</span>
+            <p>Nenhum devedor encontrado.</p>
+        </div>
     }
     else
     {
         @foreach (var d in _itens)
         {
-            <button class="cartao item link botao-cartao" type="button" @onclick="() => Editar(d)">
-                <span class="item-topo"><strong>@d.Nome</strong></span>
-                <span class="suave">
-                    @(string.IsNullOrWhiteSpace(d.Telefone) ? "Sem telefone" : d.Telefone)
-                    @if (!string.IsNullOrWhiteSpace(d.Telefone) && !WhatsAppLinkBuilder.TelefoneValido(d.Telefone))
+            var minhas = _porDevedor.TryGetValue(d.Id, out var lista) ? lista : [];
+            var ativas = minhas.Where(x => x.Status == StatusDivida.Ativa).ToList();
+            var atrasadas = ativas.Sum(x => x.ParcelasAtrasadas);
+            var numero = WhatsAppLinkBuilder.NormalizarTelefone(d.Telefone);
+            var proximo = ativas.Where(x => x.ProximoVencimento is not null).Select(x => x.ProximoVencimento!.Value).DefaultIfEmpty().Min();
+            <div class="cartao">
+                <div class="devedor-linha">
+                    <Avatar Nome="@d.Nome" />
+                    <div class="divida-quem">
+                        <strong>@d.Nome</strong>
+                        <span class="suave">
+                            @(string.IsNullOrWhiteSpace(d.Telefone) ? "Sem telefone" : Formato.Telefone(d.Telefone))
+                            @if (!string.IsNullOrWhiteSpace(d.Telefone) && !WhatsAppLinkBuilder.TelefoneValido(d.Telefone))
+                            {
+                                <span class="pilula aviso">telefone inválido</span>
+                            }
+                        </span>
+                    </div>
+                    @if (atrasadas > 0)
                     {
-                        <span class="pilula aviso">telefone inválido</span>
+                        <span class="pilula perigo">@atrasadas em atraso</span>
                     }
-                </span>
-            </button>
+                </div>
+
+                <div class="grade-3">
+                    <div>
+                        <span class="rotulo">Dívidas ativas</span>
+                        <strong>@ativas.Count</strong>
+                    </div>
+                    <div>
+                        <span class="rotulo">Emprestado</span>
+                        <strong>@Formato.Moeda(ativas.Sum(x => x.ValorEmprestado))</strong>
+                    </div>
+                    <div>
+                        <span class="rotulo">Falta pagar</span>
+                        <strong>@Formato.Moeda(ativas.Sum(x => x.ValorRestante))</strong>
+                    </div>
+                </div>
+
+                @if (proximo != default)
+                {
+                    var prazo = Formato.PrazoDe(proximo, Relogio.Hoje);
+                    <div class="divida-datas" style="margin-top:10px">
+                        <span>Próximo vencimento <strong>@Formato.Data(proximo)</strong></span>
+                        <span class="prazo @prazo.Classe">@prazo.Texto</span>
+                    </div>
+                }
+
+                <div class="devedor-acoes">
+                    <a class="botao-leve" href="dividas?devedor=@d.Id">Ver dívidas@(minhas.Count > 0 ? $" ({minhas.Count})" : "")</a>
+                    @if (numero is not null)
+                    {
+                        <a class="botao-leve" href="https://wa.me/@numero" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    }
+                    <button class="botao-leve" type="button" @onclick="() => Editar(d)">Editar</button>
+                </div>
+            </div>
         }
     }
 }
 
 @code {
     private IReadOnlyList<DevedorDto>? _itens;
+    private Dictionary<Guid, List<DividaResumoDto>> _porDevedor = [];
     private string? _filtro;
     private bool _formAberto;
     private Guid? _editandoId;
@@ -94,8 +147,15 @@ else
 
     protected override Task OnInitializedAsync() => BuscarAsync();
 
-    private Task BuscarAsync() => ExecutarAsync(async () =>
-        _itens = await Servico.ListarAsync(Entrada.NuloSeVazio(_filtro)));
+    private Task BuscarAsync() => ExecutarAsync(CarregarAsync);
+
+    /// <summary>Lê os devedores e, numa só consulta, as dívidas de todos, para somar por pessoa.</summary>
+    private async Task CarregarAsync()
+    {
+        _itens = await Servico.ListarAsync(Entrada.NuloSeVazio(_filtro));
+        var todas = await Dividas.ListarAsync();
+        _porDevedor = todas.GroupBy(x => x.DevedorId).ToDictionary(g => g.Key, g => g.ToList());
+    }
 
     private void Novo()
     {
@@ -132,7 +192,7 @@ else
 
         Avisos.Mostrar("Devedor salvo.");
         _formAberto = false;
-        _itens = await Servico.ListarAsync(Entrada.NuloSeVazio(_filtro));
+        await CarregarAsync();
     });
 
     private Task ExcluirAsync() => ExecutarAsync(async () =>
@@ -145,6 +205,6 @@ else
 
         Avisos.Mostrar("Devedor excluído.");
         _formAberto = false;
-        _itens = await Servico.ListarAsync(Entrada.NuloSeVazio(_filtro));
+        await CarregarAsync();
     });
 }

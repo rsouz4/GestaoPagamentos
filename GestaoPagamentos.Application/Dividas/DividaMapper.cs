@@ -44,6 +44,7 @@ public static class DividaMapper
         d.ValorTotal,
         d.ValorPago,
         d.ValorRestanteEm(hoje),
+        d.DataEmprestimo,
         d.Parcelas.OrderBy(p => p.Numero).Select(p => ParaParcela(p, hoje)).ToList());
     private static ParcelaDto ParaParcela(Parcela p, DateOnly hoje) => new(
         p.Id,

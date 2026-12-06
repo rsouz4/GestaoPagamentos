@@ -47,9 +47,11 @@ else
         <label for="descricao">Descrição</label>
         <input id="descricao" type="text" @bind="_descricao" @bind:event="oninput" autocomplete="off" />
 
-        <label for="valor">Valor emprestado (R$)</label>
-        <input id="valor" type="text" inputmode="decimal" placeholder="0,00" @bind="_valor" @bind:event="oninput" autocomplete="off" />
-        <p class="suave dica">@ResumoValor</p>
+        <label for="valor">Valor emprestado</label>
+        <div class="campo-moeda">
+            <span>R$</span>
+            <input id="valor" type="text" inputmode="decimal" placeholder="0,00" @bind="_valor" @bind:event="oninput" autocomplete="off" />
+        </div>
 
         <label for="tipo">Tipo</label>
         <select id="tipo" @bind="_tipo">
@@ -63,11 +65,45 @@ else
             <input id="parcelas" type="number" inputmode="numeric" min="1" max="120" @bind="_parcelas" />
         }
 
-        <label for="venc">Primeiro vencimento</label>
+        <label for="venc">@(_tipo == TipoDivida.Parcelada ? "Primeiro vencimento" : "Vencimento")</label>
         <input id="venc" type="date" @bind="_vencimento" />
+        <p class="suave dica">Emprestado hoje, em @Formato.Data(Relogio.Hoje).</p>
 
         <label for="obs">Observação (opcional)</label>
         <textarea id="obs" rows="3" @bind="_observacao" @bind:event="oninput"></textarea>
+
+        @if (Simular() is { } sim)
+        {
+            <div class="simulacao" aria-live="polite">
+                <div class="grade-3">
+                    <div>
+                        <span class="rotulo">Emprestado</span>
+                        <strong>@Formato.Moeda(sim.Emprestado)</strong>
+                    </div>
+                    <div>
+                        <span class="rotulo">Juros (@Formato.Percentual(Divida.TaxaJurosPadrao))</span>
+                        <strong>@Formato.Moeda(sim.Total - sim.Emprestado)</strong>
+                    </div>
+                    <div>
+                        <span class="rotulo">A receber</span>
+                        <strong>@Formato.Moeda(sim.Total)</strong>
+                    </div>
+                </div>
+                <ul class="cronograma">
+                    @foreach (var (numero, data, valor) in sim.Parcelas)
+                    {
+                        <li>
+                            <span>@(sim.Parcelas.Count > 1 ? $"Parcela {numero} · " : "")@Formato.Data(data)</span>
+                            <strong>@Formato.Moeda(valor)</strong>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+        else
+        {
+            <p class="suave dica">Informe o valor para ver quanto será cobrado, com @Formato.Percentual(Divida.TaxaJurosPadrao) de juros.</p>
+        }
 
         @if (Erro is not null)
         {
@@ -88,11 +124,29 @@ else
     private DateOnly _vencimento;
     private string? _observacao;
 
-    private string ResumoValor =>
-        Entrada.TentarDecimal(_valor, out var v) && v > 0
-            ? $"Valor a receber (+{Formato.Percentual(Divida.TaxaJurosPadrao)} de juros): " +
-              Formato.Moeda(decimal.Round(v * (1 + Divida.TaxaJurosPadrao), 2, MidpointRounding.AwayFromZero))
-            : $"Valor a receber: acrescenta {Formato.Percentual(Divida.TaxaJurosPadrao)} de juros";
+    private sealed record Simulacao(decimal Emprestado, decimal Total, List<(int Numero, DateOnly Data, decimal Valor)> Parcelas);
+
+    /// <summary>Mostra o que a dívida vai ser antes de criar, com a mesma conta do domínio (parcelas mensais, a última absorve o arredondamento).</summary>
+    private Simulacao? Simular()
+    {
+        if (!Entrada.TentarDecimal(_valor, out var emprestado) || emprestado <= 0) return null;
+
+        emprestado = decimal.Round(emprestado, 2);
+        var total = decimal.Round(emprestado * (1m + Divida.TaxaJurosPadrao), 2, MidpointRounding.AwayFromZero);
+        var quantidade = _tipo == TipoDivida.Avulsa ? 1 : Math.Clamp(_parcelas, 1, 120);
+        var valorBase = decimal.Round(total / quantidade, 2, MidpointRounding.ToZero);
+
+        var parcelas = new List<(int, DateOnly, decimal)>(quantidade);
+        var acumulado = 0m;
+        for (var i = 1; i <= quantidade; i++)
+        {
+            var valor = i == quantidade ? total - acumulado : valorBase;
+            acumulado += valor;
+            parcelas.Add((i, _vencimento.AddMonths(i - 1), valor));
+        }
+
+        return new Simulacao(emprestado, total, parcelas);
+    }
 
     protected override async Task OnInitializedAsync()
     {

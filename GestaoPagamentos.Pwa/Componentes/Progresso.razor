@@ -1,0 +1,10 @@
+<div class="progresso" role="progressbar" aria-label="Quanto já foi pago" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Pct">
+    <span style="width:@(Pct)%"></span>
+</div>
+
+@code {
+    [Parameter] public decimal Pago { get; set; }
+    [Parameter] public decimal Total { get; set; }
+
+    private int Pct => Formato.Porcentagem(Pago, Total);
+}

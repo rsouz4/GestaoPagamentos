@@ -1,6 +1,7 @@
 @page "/dividas"
 @inherits PaginaBase
 @inject DividaService Servico
+@inject IClock Relogio
 
 <PageTitle>Dívidas</PageTitle>
 
@@ -17,6 +18,14 @@
     }
 </div>
 
+@if (DevedorId is not null)
+{
+    <div class="filtro-ativo">
+        <span>Só as dívidas de <strong>@(_itens?.FirstOrDefault()?.DevedorNome ?? "um devedor")</strong></span>
+        <a href="dividas">Ver todas</a>
+    </div>
+}
+
 @if (Erro is not null)
 {
     <div class="cartao erro-cartao" role="alert">
@@ -31,27 +40,76 @@ else if (_itens is null)
 }
 else if (_itens.Count == 0)
 {
-    <p class="suave">Nenhuma dívida neste filtro.</p>
+    <div class="vazio">
+        <span class="vazio-icone" aria-hidden="true">💳</span>
+        <p>Nenhuma dívida neste filtro.</p>
+        <a class="botao-leve" href="dividas/nova">Criar a primeira dívida</a>
+    </div>
 }
 else
 {
+    var hoje = Relogio.Hoje;
+
+    <div class="resumo-lista">
+        <div>
+            <span class="rotulo">@(_itens.Count == 1 ? "1 dívida" : $"{_itens.Count} dívidas")</span>
+            <strong>@Formato.Moeda(_itens.Sum(d => d.ValorRestante))</strong>
+            <span class="suave">falta pagar</span>
+        </div>
+        <div>
+            <span class="rotulo">Emprestado</span>
+            <strong>@Formato.Moeda(_itens.Sum(d => d.ValorEmprestado))</strong>
+            <span class="suave">no total</span>
+        </div>
+    </div>
+
     @foreach (var d in _itens)
     {
-        <a class="cartao item link" href="dividas/@d.Id">
-            <div class="item-topo">
-                <strong>@d.DevedorNome</strong>
-                <span class="valor">@Formato.Moeda(d.ValorRestante)</span>
-            </div>
-            <div class="suave">@d.Descricao · @Formato.Tipo(d.Tipo)@(d.QuantidadeParcelas > 1 ? $" · {d.QuantidadeParcelas}x" : "")</div>
-            <div class="item-base">
-                <span class="pilula @Formato.Classe(d.Status)">@Formato.Status(d.Status)</span>
-                @if (d.ParcelasAtrasadas > 0)
+        var ativa = d.Status == StatusDivida.Ativa;
+        <a class="cartao divida link" href="dividas/@d.Id">
+            <div class="divida-topo">
+                <Avatar Nome="@d.DevedorNome" />
+                <div class="divida-quem">
+                    <strong>@d.DevedorNome</strong>
+                    <span class="suave">@d.Descricao · @Formato.Tipo(d.Tipo)@(d.QuantidadeParcelas > 1 ? $" em {d.QuantidadeParcelas}x" : "")</span>
+                </div>
+                @if (!ativa)
                 {
-                    <span class="pilula perigo">@d.ParcelasAtrasadas em atraso</span>
+                    <span class="pilula @Formato.Classe(d.Status)">@Formato.Status(d.Status)</span>
                 }
-                @if (d.ProximoVencimento is { } prox && d.Status == StatusDivida.Ativa)
+            </div>
+
+            <div class="divida-valores">
+                <div>
+                    <span class="rotulo">Emprestado</span>
+                    <strong>@Formato.Moeda(d.ValorEmprestado)</strong>
+                </div>
+                <div>
+                    <span class="rotulo">Total</span>
+                    <strong>@Formato.Moeda(d.ValorTotal)</strong>
+                </div>
+                <div class="destaque">
+                    <span class="rotulo">Falta pagar</span>
+                    <strong>@Formato.Moeda(d.ValorRestante)</strong>
+                </div>
+            </div>
+
+            <Progresso Pago="@d.ValorPago" Total="@d.ValorTotal" />
+
+            <div class="divida-datas">
+                <span>Emprestado em <strong>@Formato.Data(d.DataEmprestimo)</strong></span>
+                @if (ativa && d.ProximoVencimento is { } prox)
                 {
-                    <span class="suave">Próx. venc. @Formato.Data(prox)</span>
+                    var prazo = Formato.PrazoDe(prox, hoje);
+                    <span class="prazo @prazo.Classe">@prazo.Texto · @Formato.Data(prox)</span>
+                }
+                else if (!ativa)
+                {
+                    <span>Último vencimento <strong>@Formato.Data(d.DataVencimento)</strong></span>
+                }
+                @if (ativa && d.ParcelasAtrasadas > 1)
+                {
+                    <span class="prazo perigo">@d.ParcelasAtrasadas parcelas em atraso</span>
                 }
             </div>
         </a>
@@ -69,10 +127,13 @@ else
         new("Todas", null)
     ];
 
+    /// <summary>Quando vem da tela de devedores: mostra só as dívidas dessa pessoa.</summary>
+    [SupplyParameterFromQuery(Name = "devedor")] public Guid? DevedorId { get; set; }
+
     private Filtro _filtro = _filtros[0];
     private IReadOnlyList<DividaResumoDto>? _itens;
 
-    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task OnParametersSetAsync() => CarregarAsync();
 
     private Task FiltrarAsync(Filtro filtro)
     {
@@ -83,6 +144,12 @@ else
     private Task CarregarAsync() => ExecutarAsync(async () =>
     {
         _itens = null;
-        _itens = await Servico.ListarAsync(_filtro.Status);
+        var lista = await Servico.ListarAsync(_filtro.Status, DevedorId);
+
+        // O que vence primeiro aparece primeiro; dívidas sem parcela aberta vão para o fim, as mais novas antes.
+        _itens = lista
+            .OrderBy(d => d.ProximoVencimento ?? DateOnly.MaxValue)
+            .ThenByDescending(d => d.DataEmprestimo)
+            .ToList();
     });
 }
