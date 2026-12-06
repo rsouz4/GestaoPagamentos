@@ -32,7 +32,9 @@ builder.Services.AddSupabaseAutenticacao(supabase);
 builder.Services.AddSupabaseArmazenamento();
 builder.Services.AddSingleton<ISessionStore, SessaoNoNavegador>();
 builder.Services.AddSingleton<IClock, SystemClock>();
-builder.Services.AddSingleton<ILauncher, AbridorDeLinks>();
+builder.Services.AddSingleton<ILauncher, LauncherSemAcao>();
+builder.Services.AddSingleton<AvisosDoApp>();
+builder.Services.AddSingleton<Confirmador>();
 
 builder.Services.AddSingleton<DevedorService>();
 builder.Services.AddSingleton<DividaService>();

@@ -1,0 +1,118 @@
+@page "/dividas/nova"
+@inherits PaginaBase
+@inject DevedorService Devedores
+@inject DividaService Dividas
+@inject IClock Relogio
+@inject AvisosDoApp Avisos
+@inject NavigationManager Navegacao
+
+<PageTitle>Nova dívida</PageTitle>
+
+<p><a href="dividas">← Dívidas</a></p>
+<h2>Nova dívida</h2>
+
+@if (_devedores is null)
+{
+    @if (Erro is not null)
+    {
+        <div class="cartao erro-cartao" role="alert">
+            <strong>Não foi possível carregar os devedores.</strong>
+            <p>@Erro</p>
+        </div>
+    }
+    else
+    {
+        <div class="girando" role="status" aria-label="Carregando"></div>
+    }
+}
+else if (_devedores.Count == 0)
+{
+    <div class="cartao">
+        <p>Cadastre um devedor antes de criar a dívida.</p>
+        <a class="botao botao-link" href="devedores">Ir para Devedores</a>
+    </div>
+}
+else
+{
+    <form class="cartao" @onsubmit="SalvarAsync" @onsubmit:preventDefault>
+        <label for="devedor">Devedor</label>
+        <select id="devedor" @bind="_devedorId">
+            <option value="">Selecione…</option>
+            @foreach (var d in _devedores)
+            {
+                <option value="@d.Id">@d.Nome</option>
+            }
+        </select>
+
+        <label for="descricao">Descrição</label>
+        <input id="descricao" type="text" @bind="_descricao" @bind:event="oninput" autocomplete="off" />
+
+        <label for="valor">Valor emprestado (R$)</label>
+        <input id="valor" type="text" inputmode="decimal" placeholder="0,00" @bind="_valor" @bind:event="oninput" autocomplete="off" />
+        <p class="suave dica">@ResumoValor</p>
+
+        <label for="tipo">Tipo</label>
+        <select id="tipo" @bind="_tipo">
+            <option value="@TipoDivida.Avulsa">Avulsa (uma parcela)</option>
+            <option value="@TipoDivida.Parcelada">Parcelada</option>
+        </select>
+
+        @if (_tipo == TipoDivida.Parcelada)
+        {
+            <label for="parcelas">Quantidade de parcelas</label>
+            <input id="parcelas" type="number" inputmode="numeric" min="1" max="120" @bind="_parcelas" />
+        }
+
+        <label for="venc">Primeiro vencimento</label>
+        <input id="venc" type="date" @bind="_vencimento" />
+
+        <label for="obs">Observação (opcional)</label>
+        <textarea id="obs" rows="3" @bind="_observacao" @bind:event="oninput"></textarea>
+
+        @if (Erro is not null)
+        {
+            <p class="erro" role="alert">@Erro</p>
+        }
+
+        <button class="botao" type="submit" disabled="@Ocupado">@(Ocupado ? "Salvando…" : "Criar dívida")</button>
+    </form>
+}
+
+@code {
+    private IReadOnlyList<DevedorDto>? _devedores;
+    private string _devedorId = string.Empty;
+    private string _descricao = string.Empty;
+    private string _valor = string.Empty;
+    private TipoDivida _tipo = TipoDivida.Avulsa;
+    private int _parcelas = 2;
+    private DateOnly _vencimento;
+    private string? _observacao;
+
+    private string ResumoValor =>
+        Entrada.TentarDecimal(_valor, out var v) && v > 0
+            ? $"Valor a receber (+{Formato.Percentual(Divida.TaxaJurosPadrao)} de juros): " +
+              Formato.Moeda(decimal.Round(v * (1 + Divida.TaxaJurosPadrao), 2, MidpointRounding.AwayFromZero))
+            : $"Valor a receber: acrescenta {Formato.Percentual(Divida.TaxaJurosPadrao)} de juros";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vencimento = Relogio.Hoje.AddDays(30);
+        await ExecutarAsync(async () => _devedores = await Devedores.ListarAsync());
+    }
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        if (!Guid.TryParse(_devedorId, out var devedorId)) { Erro = "Selecione o devedor."; return; }
+        if (!Entrada.TentarDecimal(_valor, out var valor)) { Erro = "Valor emprestado inválido."; return; }
+
+        var parcelas = _tipo == TipoDivida.Avulsa ? 1 : _parcelas;
+        var comando = new CriarDividaCommand(
+            devedorId, _descricao, valor, _vencimento, _tipo, parcelas, Entrada.NuloSeVazio(_observacao));
+
+        var resultado = await Dividas.CriarAsync(comando);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Dívida criada.");
+        Navegacao.NavigateTo($"dividas/{resultado.Valor}");
+    });
+}

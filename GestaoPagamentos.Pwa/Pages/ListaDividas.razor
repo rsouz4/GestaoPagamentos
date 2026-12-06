@@ -1,0 +1,88 @@
+@page "/dividas"
+@inherits PaginaBase
+@inject DividaService Servico
+
+<PageTitle>Dívidas</PageTitle>
+
+<div class="linha-titulo">
+    <h2>Dívidas</h2>
+    <a class="botao-leve" href="dividas/nova">+ Nova dívida</a>
+</div>
+
+<div class="chips" role="tablist">
+    @foreach (var f in _filtros)
+    {
+        <button class="chip @(f == _filtro ? "ativo" : "")" role="tab" aria-selected="@(f == _filtro)"
+                @onclick="() => FiltrarAsync(f)">@f.Titulo</button>
+    }
+</div>
+
+@if (Erro is not null)
+{
+    <div class="cartao erro-cartao" role="alert">
+        <strong>Não foi possível carregar.</strong>
+        <p>@Erro</p>
+        <button class="botao" @onclick="CarregarAsync">Tentar de novo</button>
+    </div>
+}
+else if (_itens is null)
+{
+    <div class="girando" role="status" aria-label="Carregando"></div>
+}
+else if (_itens.Count == 0)
+{
+    <p class="suave">Nenhuma dívida neste filtro.</p>
+}
+else
+{
+    @foreach (var d in _itens)
+    {
+        <a class="cartao item link" href="dividas/@d.Id">
+            <div class="item-topo">
+                <strong>@d.DevedorNome</strong>
+                <span class="valor">@Formato.Moeda(d.ValorRestante)</span>
+            </div>
+            <div class="suave">@d.Descricao · @Formato.Tipo(d.Tipo)@(d.QuantidadeParcelas > 1 ? $" · {d.QuantidadeParcelas}x" : "")</div>
+            <div class="item-base">
+                <span class="pilula @Formato.Classe(d.Status)">@Formato.Status(d.Status)</span>
+                @if (d.ParcelasAtrasadas > 0)
+                {
+                    <span class="pilula perigo">@d.ParcelasAtrasadas em atraso</span>
+                }
+                @if (d.ProximoVencimento is { } prox && d.Status == StatusDivida.Ativa)
+                {
+                    <span class="suave">Próx. venc. @Formato.Data(prox)</span>
+                }
+            </div>
+        </a>
+    }
+}
+
+@code {
+    private sealed record Filtro(string Titulo, StatusDivida? Status);
+
+    private static readonly Filtro[] _filtros =
+    [
+        new("Ativas", StatusDivida.Ativa),
+        new("Quitadas", StatusDivida.Quitada),
+        new("Canceladas", StatusDivida.Cancelada),
+        new("Todas", null)
+    ];
+
+    private Filtro _filtro = _filtros[0];
+    private IReadOnlyList<DividaResumoDto>? _itens;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private Task FiltrarAsync(Filtro filtro)
+    {
+        _filtro = filtro;
+        return CarregarAsync();
+    }
+
+    private Task CarregarAsync() => ExecutarAsync(async () =>
+    {
+        _itens = null;
+        _itens = await Servico.ListarAsync(_filtro.Status);
+    });
+}

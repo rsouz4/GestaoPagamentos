@@ -50,14 +50,14 @@ else if (_resumo is not null)
     {
         @foreach (var a in _atrasadas)
         {
-            <div class="cartao item">
+            <a class="cartao item link" href="dividas/@a.DividaId">
                 <div class="item-topo">
                     <strong>@a.DevedorNome</strong>
                     <span class="valor perigo-texto">@Formato.Moeda(a.ValorRestante)</span>
                 </div>
                 <div class="suave">@a.Descricao · parcela @a.NumeroParcela</div>
                 <div class="suave">Venceu em @Formato.Data(a.DataVencimento) · @a.DiasAtraso @(a.DiasAtraso == 1 ? "dia" : "dias") de atraso</div>
-            </div>
+            </a>
         }
     }
 }
