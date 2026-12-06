@@ -1,0 +1,102 @@
+@page "/diagnostico"
+@layout LayoutPublico
+@using System.Diagnostics
+@using Microsoft.AspNetCore.Components.WebAssembly.Hosting
+@using System.Globalization
+@using GestaoPagamentos.Nuvem
+@inject IJSRuntime Js
+@inject IWebAssemblyHostEnvironment Ambiente
+@inject SupabaseConfig Config
+@inject ClienteSupabase Cliente
+
+<PageTitle>Diagnóstico</PageTitle>
+
+@* Página de suporte: mostra se o aparelho tem o que o app precisa. Funciona sem login e não exibe
+   nenhum dado do usuário; da chave do projeto mostra só o tamanho, nunca o valor. *@
+<h2>Diagnóstico</h2>
+<p class="suave">Confere se este aparelho tem o que o app precisa. Nada aqui mostra seus dados.</p>
+
+<div class="cartao">
+    <table class="diagnostico">
+        <tbody>
+            @foreach (var (nome, valor, ok) in _linhas)
+            {
+                <tr>
+                    <th>@nome</th>
+                    <td class="@(ok is null ? "" : ok.Value ? "ok" : "falha")">@valor</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<button class="botao" @onclick="ExecutarAsync" disabled="@_rodando">@(_rodando ? "Testando…" : "Testar de novo")</button>
+<p><a href="">Voltar ao início</a></p>
+
+@code {
+    private readonly List<(string Nome, string Valor, bool? Ok)> _linhas = [];
+    private bool _rodando;
+
+    protected override Task OnInitializedAsync() => ExecutarAsync();
+
+    private async Task ExecutarAsync()
+    {
+        _rodando = true;
+        _linhas.Clear();
+        StateHasChanged();
+
+        // Aparelho e formato brasileiro
+        var cultura = CultureInfo.CurrentCulture;
+        _linhas.Add(("Ambiente", Ambiente.Environment, null));
+        _linhas.Add(("Cultura", cultura.Name, cultura.Name == "pt-BR"));
+        _linhas.Add(("Valor de exemplo", 1300.5m.ToString("C2", cultura), 1300.5m.ToString("C2", cultura).Contains("1.300,50")));
+        _linhas.Add(("Data de exemplo", new DateOnly(2026, 11, 25).ToString("dd/MM/yyyy", cultura), null));
+        _linhas.Add(("Fuso do aparelho", $"{TimeZoneInfo.Local.Id} (agora: {DateTime.Now:HH:mm})", null));
+
+        // Instalação e armazenamento
+        var instalado = await Js.InvokeAsync<bool>("eval", "window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true");
+        _linhas.Add(("Aberto como app instalado", instalado ? "Sim" : "Não (aberto no navegador)", null));
+        var armazenamento = await Js.InvokeAsync<bool>("eval", "(() => { try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); return true; } catch { return false; } })()");
+        _linhas.Add(("Armazenamento local", armazenamento ? "Disponível" : "Bloqueado (o login não será lembrado)", armazenamento));
+        var sw = await Js.InvokeAsync<bool>("eval", "'serviceWorker' in navigator");
+        _linhas.Add(("Service worker", sw ? "Suportado" : "Não suportado", sw));
+
+        // Configuração (sem revelar a chave)
+        var urlOk = !string.IsNullOrWhiteSpace(Config.Url);
+        _linhas.Add(("Endereço do Supabase", urlOk ? new Uri(Config.Url!).Host : "NÃO CONFIGURADO", urlOk));
+        var chaveOk = !string.IsNullOrWhiteSpace(Config.AnonKey);
+        _linhas.Add(("Chave pública", chaveOk ? $"configurada ({Config.AnonKey!.Length} caracteres)" : "NÃO CONFIGURADA", chaveOk));
+
+        // O cliente do Supabase roda neste navegador?
+        try
+        {
+            await Cliente.ObterAsync();
+            _linhas.Add(("Cliente do Supabase", "Iniciou normalmente", true));
+        }
+        catch (Exception ex)
+        {
+            _linhas.Add(("Cliente do Supabase", $"Falhou: {ex.GetType().Name}: {ex.Message}", false));
+        }
+
+        // O servidor do Supabase responde a este navegador (inclui a permissão de acesso entre sites, o CORS)?
+        if (urlOk && chaveOk)
+        {
+            try
+            {
+                using var http = new HttpClient();
+                using var req = new HttpRequestMessage(HttpMethod.Get, Config.Url!.TrimEnd('/') + "/auth/v1/health");
+                req.Headers.Add("apikey", Config.AnonKey);
+                var relogio = Stopwatch.StartNew();
+                using var resposta = await http.SendAsync(req);
+                relogio.Stop();
+                _linhas.Add(("Servidor do Supabase", $"{(int)resposta.StatusCode} {resposta.ReasonPhrase} em {relogio.ElapsedMilliseconds} ms", resposta.IsSuccessStatusCode));
+            }
+            catch (Exception ex)
+            {
+                _linhas.Add(("Servidor do Supabase", $"Não respondeu: {ex.Message}", false));
+            }
+        }
+
+        _rodando = false;
+    }
+}

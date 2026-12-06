@@ -1,0 +1,8 @@
+<span class="avatar @Classe" style="--matiz:@Formato.Matiz(Nome)" aria-hidden="true">@Formato.Iniciais(Nome)</span>
+
+@code {
+    [Parameter, EditorRequired] public string Nome { get; set; } = string.Empty;
+
+    /// <summary>Classe extra, por exemplo "grande".</summary>
+    [Parameter] public string Classe { get; set; } = string.Empty;
+}

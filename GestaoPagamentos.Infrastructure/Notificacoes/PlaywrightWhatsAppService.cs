@@ -13,6 +13,10 @@ public sealed class PlaywrightWhatsAppService : IWhatsAppAutomationService, IAsy
     private IPage? _page;
     private bool _isAuthenticated;
     private bool _primeiraSessao;
+    private bool _headlessAtual;
+
+    /// <summary>Quanto o QR Code precisa ficar na tela, com o navegador escondido, antes de reabrirmos visível.</summary>
+    private static readonly TimeSpan EsperaQrEscondido = TimeSpan.FromSeconds(8);
 
     public PlaywrightWhatsAppService(
         ILogger<PlaywrightWhatsAppService> logger,
@@ -61,6 +65,7 @@ public sealed class PlaywrightWhatsAppService : IWhatsAppAutomationService, IAsy
             _logger.LogInformation("Aguardando autenticação (máx {Timeout})...", _config.TimeoutAutenticacao);
 
             var limite = DateTime.UtcNow + _config.TimeoutAutenticacao;
+            DateTime? qrDesde = null;
             while (!autenticado && DateTime.UtcNow < limite)
             {
                 ct.ThrowIfCancellationRequested();
@@ -78,10 +83,36 @@ public sealed class PlaywrightWhatsAppService : IWhatsAppAutomationService, IAsy
                 if (autenticado)
                     break;
 
-                if (!qrCodeLogado && await _page.QuerySelectorAsync("canvas") is not null)
+                if (await _page.QuerySelectorAsync("canvas") is not null)
                 {
-                    qrCodeLogado = true;
-                    _logger.LogInformation("QR Code visível. Aguardando escanear...");
+                    qrDesde ??= DateTime.UtcNow;
+
+                    if (!qrCodeLogado)
+                    {
+                        qrCodeLogado = true;
+                        _logger.LogInformation("QR Code visível. Aguardando escanear...");
+                    }
+
+                    // A sessão guardada deixou de valer (por exemplo, o aparelho foi desconectado no celular), mas o
+                    // navegador abriu escondido por causa dela: ninguém conseguiria escanear. Reabre visível.
+                    if (_headlessAtual && DateTime.UtcNow - qrDesde >= EsperaQrEscondido)
+                    {
+                        _logger.LogWarning("QR Code pedido com o navegador escondido: reabrindo visível para escanear");
+                        await ReabrirVisivelParaQrAsync(ct);
+                        await _page!.GotoAsync("https://web.whatsapp.com", new PageGotoOptions
+                        {
+                            WaitUntil = WaitUntilState.NetworkIdle,
+                            Timeout = (int)_config.TimeoutCarregamentoPagina.TotalMilliseconds
+                        });
+
+                        qrDesde = null;
+                        qrCodeLogado = false;
+                        limite = DateTime.UtcNow + _config.TimeoutAutenticacao;
+                    }
+                }
+                else
+                {
+                    qrDesde = null;
                 }
 
                 await Task.Delay(1000, ct);
@@ -318,6 +349,19 @@ public sealed class PlaywrightWhatsAppService : IWhatsAppAutomationService, IAsy
         }
     }
 
+    /// <summary>
+    /// Esquece a sessão marcada como válida e reabre o navegador visível. Sem o marcador, o próximo início já é
+    /// tratado como primeira sessão: janela visível, e depois do login volta ao modo escondido.
+    /// </summary>
+    private async Task ReabrirVisivelParaQrAsync(CancellationToken ct)
+    {
+        var marcador = Path.Combine(ObterCaminhoSessao(), MarcadorAutenticado);
+        if (File.Exists(marcador)) File.Delete(marcador);
+
+        await FecharAsync(ct);
+        await InicializarAsync(ct);
+    }
+
     private async Task InicializarAsync(CancellationToken ct)
     {
         try
@@ -337,6 +381,7 @@ public sealed class PlaywrightWhatsAppService : IWhatsAppAutomationService, IAsy
             var semSessaoSalva = !File.Exists(Path.Combine(sessionPath, MarcadorAutenticado));
             _primeiraSessao = semSessaoSalva;
             var headless = _config.ModoHeadless && !semSessaoSalva;
+            _headlessAtual = headless;
 
             if (semSessaoSalva)
                 _logger.LogInformation("Sem sessão salva: abrindo navegador visível para escanear o QR Code");

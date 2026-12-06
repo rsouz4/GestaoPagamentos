@@ -1,0 +1,84 @@
+@page "/configuracoes"
+@inherits PaginaBase
+@inject ConfiguracaoService Servico
+@inject SessaoUsuario Sessao
+@inject AvisosDoApp Avisos
+
+<PageTitle>Ajustes</PageTitle>
+
+<h2>Ajustes</h2>
+
+@if (!_carregou)
+{
+    @if (Erro is not null)
+    {
+        <div class="cartao erro-cartao" role="alert">
+            <strong>Não foi possível carregar.</strong>
+            <p>@Erro</p>
+            <button class="botao" @onclick="CarregarAsync">Tentar de novo</button>
+        </div>
+    }
+    else
+    {
+        <div class="girando" role="status" aria-label="Carregando"></div>
+    }
+}
+else
+{
+    <form class="cartao" @onsubmit="SalvarAsync" @onsubmit:preventDefault>
+        <label for="dias">Dias de antecedência do lembrete</label>
+        <input id="dias" type="number" inputmode="numeric" min="0" max="60" @bind="_dias" />
+
+        <label for="intervalo">Intervalo entre envios em lote (ms)</label>
+        <input id="intervalo" type="number" inputmode="numeric" min="0" step="100" @bind="_intervalo" />
+        <p class="suave dica">Usado pelo envio automático do computador; não muda nada no celular.</p>
+
+        <label for="lembrete">Modelo de lembrete</label>
+        <textarea id="lembrete" rows="5" @bind="_templateLembrete" @bind:event="oninput"></textarea>
+
+        <label for="atraso">Modelo de atraso</label>
+        <textarea id="atraso" rows="5" @bind="_templateAtraso" @bind:event="oninput"></textarea>
+        <p class="suave dica">Campos que você pode usar nos modelos: {Nome}, {Valor}, {Descricao} e {Vencimento}.</p>
+
+        @if (Erro is not null)
+        {
+            <p class="erro" role="alert">@Erro</p>
+        }
+
+        <button class="botao" type="submit" disabled="@Ocupado">@(Ocupado ? "Salvando…" : "Salvar")</button>
+    </form>
+
+    <div class="cartao">
+        <div class="suave">Conectado como</div>
+        <strong>@Sessao.Email</strong>
+    </div>
+}
+
+@code {
+    private bool _carregou;
+    private int _dias;
+    private int _intervalo;
+    private string _templateLembrete = string.Empty;
+    private string _templateAtraso = string.Empty;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private Task CarregarAsync() => ExecutarAsync(async () =>
+    {
+        var c = await Servico.ObterAsync();
+        _dias = c.DiasAntecedenciaLembrete;
+        _intervalo = c.IntervaloEnvioLoteMs;
+        _templateLembrete = c.TemplateLembrete;
+        _templateAtraso = c.TemplateAtraso;
+        _carregou = true;
+    });
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        var dto = new ConfiguracaoDto(_dias, _intervalo, _templateLembrete, _templateAtraso);
+        var resultado = await Servico.SalvarAsync(dto);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Ajustes salvos.");
+    });
+}

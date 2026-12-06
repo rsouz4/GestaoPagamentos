@@ -1,0 +1,210 @@
+@page "/devedores"
+@inherits PaginaBase
+@inject DevedorService Servico
+@inject DividaService Dividas
+@inject IClock Relogio
+@inject AvisosDoApp Avisos
+@inject Confirmador Confirmacao
+
+<PageTitle>Devedores</PageTitle>
+
+<div class="linha-titulo">
+    <h2>Devedores</h2>
+    @if (!_formAberto)
+    {
+        <button class="botao-leve" @onclick="Novo">+ Novo devedor</button>
+    }
+</div>
+
+@if (_formAberto)
+{
+    <form class="cartao" @onsubmit="SalvarAsync" @onsubmit:preventDefault>
+        <h3>@(_editandoId is null ? "Novo devedor" : "Editar devedor")</h3>
+
+        <label for="nome">Nome</label>
+        <input id="nome" type="text" autocomplete="off" @bind="_nome" @bind:event="oninput" />
+
+        <label for="tel">Telefone (com DDD)</label>
+        <input id="tel" type="tel" inputmode="tel" autocomplete="off" @bind="_telefone" @bind:event="oninput" />
+
+        <label for="mail">E-mail (opcional)</label>
+        <input id="mail" type="email" inputmode="email" autocapitalize="none" autocomplete="off" @bind="_email" @bind:event="oninput" />
+
+        <label for="obs">Observação (opcional)</label>
+        <textarea id="obs" rows="3" @bind="_observacao" @bind:event="oninput"></textarea>
+
+        @if (Erro is not null)
+        {
+            <p class="erro" role="alert">@Erro</p>
+        }
+
+        <button class="botao" type="submit" disabled="@Ocupado">@(Ocupado ? "Salvando…" : "Salvar")</button>
+        <button class="botao botao-secundario" type="button" disabled="@Ocupado" @onclick="Fechar">Cancelar</button>
+        @if (_editandoId is not null)
+        {
+            <button class="botao botao-perigo-cheio" type="button" disabled="@Ocupado" @onclick="ExcluirAsync">Excluir devedor</button>
+        }
+    </form>
+}
+else
+{
+    <form class="busca" @onsubmit="BuscarAsync" @onsubmit:preventDefault>
+        <input type="search" placeholder="Buscar por nome" aria-label="Buscar por nome" autocomplete="off" @bind="_filtro" />
+        <button class="botao-leve" type="submit" disabled="@Ocupado">Buscar</button>
+    </form>
+
+    @if (Erro is not null)
+    {
+        <p class="erro" role="alert">@Erro</p>
+    }
+
+    @if (_itens is null)
+    {
+        <div class="girando" role="status" aria-label="Carregando"></div>
+    }
+    else if (_itens.Count == 0)
+    {
+        <div class="vazio">
+            <span class="vazio-icone" aria-hidden="true">👤</span>
+            <p>Nenhum devedor encontrado.</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var d in _itens)
+        {
+            var minhas = _porDevedor.TryGetValue(d.Id, out var lista) ? lista : [];
+            var ativas = minhas.Where(x => x.Status == StatusDivida.Ativa).ToList();
+            var atrasadas = ativas.Sum(x => x.ParcelasAtrasadas);
+            var numero = WhatsAppLinkBuilder.NormalizarTelefone(d.Telefone);
+            var proximo = ativas.Where(x => x.ProximoVencimento is not null).Select(x => x.ProximoVencimento!.Value).DefaultIfEmpty().Min();
+            <div class="cartao">
+                <div class="devedor-linha">
+                    <Avatar Nome="@d.Nome" />
+                    <div class="divida-quem">
+                        <strong>@d.Nome</strong>
+                        <span class="suave">
+                            @(string.IsNullOrWhiteSpace(d.Telefone) ? "Sem telefone" : Formato.Telefone(d.Telefone))
+                            @if (!string.IsNullOrWhiteSpace(d.Telefone) && !WhatsAppLinkBuilder.TelefoneValido(d.Telefone))
+                            {
+                                <span class="pilula aviso">telefone inválido</span>
+                            }
+                        </span>
+                    </div>
+                    @if (atrasadas > 0)
+                    {
+                        <span class="pilula perigo">@atrasadas em atraso</span>
+                    }
+                </div>
+
+                <div class="grade-3">
+                    <div>
+                        <span class="rotulo">Dívidas ativas</span>
+                        <strong>@ativas.Count</strong>
+                    </div>
+                    <div>
+                        <span class="rotulo">Emprestado</span>
+                        <strong>@Formato.Moeda(ativas.Sum(x => x.ValorEmprestado))</strong>
+                    </div>
+                    <div>
+                        <span class="rotulo">Falta pagar</span>
+                        <strong>@Formato.Moeda(ativas.Sum(x => x.ValorRestante))</strong>
+                    </div>
+                </div>
+
+                @if (proximo != default)
+                {
+                    var prazo = Formato.PrazoDe(proximo, Relogio.Hoje);
+                    <div class="divida-datas" style="margin-top:10px">
+                        <span>Próximo vencimento <strong>@Formato.Data(proximo)</strong></span>
+                        <span class="prazo @prazo.Classe">@prazo.Texto</span>
+                    </div>
+                }
+
+                <div class="devedor-acoes">
+                    <a class="botao-leve" href="dividas?devedor=@d.Id">Ver dívidas@(minhas.Count > 0 ? $" ({minhas.Count})" : "")</a>
+                    @if (numero is not null)
+                    {
+                        <a class="botao-leve" href="https://wa.me/@numero" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    }
+                    <button class="botao-leve" type="button" @onclick="() => Editar(d)">Editar</button>
+                </div>
+            </div>
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<DevedorDto>? _itens;
+    private Dictionary<Guid, List<DividaResumoDto>> _porDevedor = [];
+    private string? _filtro;
+    private bool _formAberto;
+    private Guid? _editandoId;
+    private string _nome = string.Empty;
+    private string? _telefone;
+    private string? _email;
+    private string? _observacao;
+
+    protected override Task OnInitializedAsync() => BuscarAsync();
+
+    private Task BuscarAsync() => ExecutarAsync(CarregarAsync);
+
+    /// <summary>Lê os devedores e, numa só consulta, as dívidas de todos, para somar por pessoa.</summary>
+    private async Task CarregarAsync()
+    {
+        _itens = await Servico.ListarAsync(Entrada.NuloSeVazio(_filtro));
+        var todas = await Dividas.ListarAsync();
+        _porDevedor = todas.GroupBy(x => x.DevedorId).ToDictionary(g => g.Key, g => g.ToList());
+    }
+
+    private void Novo()
+    {
+        _editandoId = null;
+        _nome = string.Empty;
+        _telefone = _email = _observacao = null;
+        Erro = null;
+        _formAberto = true;
+    }
+
+    private void Editar(DevedorDto d)
+    {
+        _editandoId = d.Id;
+        _nome = d.Nome;
+        _telefone = d.Telefone;
+        _email = d.Email;
+        _observacao = d.Observacao;
+        Erro = null;
+        _formAberto = true;
+    }
+
+    private void Fechar()
+    {
+        Erro = null;
+        _formAberto = false;
+    }
+
+    private Task SalvarAsync() => ExecutarAsync(async () =>
+    {
+        var comando = new SalvarDevedorCommand(
+            _editandoId, _nome, Entrada.NuloSeVazio(_telefone), Entrada.NuloSeVazio(_email), Entrada.NuloSeVazio(_observacao));
+        var resultado = await Servico.SalvarAsync(comando);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Devedor salvo.");
+        _formAberto = false;
+        await CarregarAsync();
+    });
+
+    private Task ExcluirAsync() => ExecutarAsync(async () =>
+    {
+        if (_editandoId is not { } id) return;
+        if (!await Confirmacao.ConfirmarAsync($"Excluir o devedor \"{_nome}\"?")) return;
+
+        var resultado = await Servico.ExcluirAsync(id);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Devedor excluído.");
+        _formAberto = false;
+        await CarregarAsync();
+    });
+}

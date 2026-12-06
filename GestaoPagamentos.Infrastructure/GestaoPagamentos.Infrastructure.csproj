@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GestaoPagamentos.Application\GestaoPagamentos.Application.csproj" />
+    <ProjectReference Include="..\GestaoPagamentos.Nuvem\GestaoPagamentos.Nuvem.csproj" />
   </ItemGroup>
 
   <ItemGroup>

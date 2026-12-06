@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!-- PWA do celular: usa o Domain e o Application do WPF e o projeto Nuvem para falar com o Supabase.
+       Só a interface (Razor) é própria. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+
+    <!-- Valores e datas no formato brasileiro (R$ 1.300,00 / 25/11/2026) exigem os dados de cultura
+         completos; o custo é um download maior na primeira vez. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+
+    <!-- O mapeamento do banco usa reflexão e System.Text.Json por reflexão; o recorte de código da
+         publicação os removeria e só quebraria no site publicado. Ligar de novo só com testes no navegador. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.13" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.13" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GestaoPagamentos.Application\GestaoPagamentos.Application.csproj" />
+    <ProjectReference Include="..\GestaoPagamentos.Nuvem\GestaoPagamentos.Nuvem.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
+
+  <!-- A configuração de desenvolvimento (projeto Supabase do desenvolvedor) nunca vai para o site publicado. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Content Remove="wwwroot\appsettings.Development.json" />
+  </ItemGroup>
+
+</Project>

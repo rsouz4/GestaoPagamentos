@@ -1,0 +1,111 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject SessaoUsuario Sessao
+@inject AvisosDoApp Avisos
+@inject NotificacaoService Notificacoes
+
+@* Todas as telas passam por aqui: sem login, só aparece a tela de entrada. *@
+@if (Sessao.Estado == SessaoUsuario.Situacao.Verificando)
+{
+    <div class="tela-central"><div class="girando" role="status" aria-label="Carregando"></div></div>
+}
+else if (Sessao.Estado == SessaoUsuario.Situacao.Deslogada)
+{
+    <TelaDeLogin />
+}
+else
+{
+    <div class="app">
+        <header class="topo">
+            <h1>Gestão de Pagamentos</h1>
+            <button class="botao-topo" @onclick="Sair">Sair</button>
+        </header>
+
+        <main class="conteudo">@Body</main>
+
+        @if (_toast is not null)
+        {
+            <div class="toast" role="status">@_toast</div>
+        }
+
+        <nav class="abas" aria-label="Navegação principal">
+            <NavLink href="" Match="NavLinkMatch.All"><span class="aba-icone">📊</span>Início</NavLink>
+            <NavLink href="dividas"><span class="aba-icone">💳</span>Dívidas</NavLink>
+            <NavLink href="devedores"><span class="aba-icone">👤</span>Devedores</NavLink>
+            <NavLink href="notificacoes">
+                <span class="aba-icone">🔔@if (_pendentes > 0){<span class="selo">@_pendentes</span>}</span>Avisos
+            </NavLink>
+            <NavLink href="configuracoes"><span class="aba-icone">⚙️</span>Ajustes</NavLink>
+        </nav>
+    </div>
+}
+
+@code {
+    private string? _toast;
+    private int _pendentes;
+    private CancellationTokenSource? _toastCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Sessao.Mudou += AoMudar;
+        Avisos.Toast += AoMostrarToast;
+        Avisos.NotificacoesAlteradas += AoAlterarNotificacoes;
+        await Sessao.IniciarAsync();
+        await AtualizarSeloAsync();
+    }
+
+    private void AoMudar() => _ = InvokeAsync(async () =>
+    {
+        await AtualizarSeloAsync();
+        StateHasChanged();
+    });
+
+    private void AoAlterarNotificacoes() => _ = InvokeAsync(async () =>
+    {
+        await AtualizarSeloAsync();
+        StateHasChanged();
+    });
+
+    private void AoMostrarToast(string mensagem) => _ = InvokeAsync(async () =>
+    {
+        _toastCts?.Cancel();
+        _toastCts = new CancellationTokenSource();
+        var token = _toastCts.Token;
+
+        _toast = mensagem;
+        StateHasChanged();
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4), token);
+            _toast = null;
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    });
+
+    /// <summary>O selo é só informativo: se a leitura falhar, o app segue sem ele.</summary>
+    private async Task AtualizarSeloAsync()
+    {
+        if (Sessao.Estado != SessaoUsuario.Situacao.Logada) return;
+        try
+        {
+            _pendentes = await Notificacoes.ContarPendentesAsync();
+        }
+        catch
+        {
+            // sem selo
+        }
+    }
+
+    private Task Sair() => Sessao.SairAsync();
+
+    public void Dispose()
+    {
+        Sessao.Mudou -= AoMudar;
+        Avisos.Toast -= AoMostrarToast;
+        Avisos.NotificacoesAlteradas -= AoAlterarNotificacoes;
+        _toastCts?.Cancel();
+    }
+}

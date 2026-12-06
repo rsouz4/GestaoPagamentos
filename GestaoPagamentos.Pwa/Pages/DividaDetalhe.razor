@@ -1,0 +1,331 @@
+@page "/dividas/{Id:guid}"
+@inherits PaginaBase
+@inject DividaService Dividas
+@inject PagamentoService Pagamentos
+@inject IClock Relogio
+@inject AvisosDoApp Avisos
+@inject Confirmador Confirmacao
+
+<PageTitle>Dívida</PageTitle>
+
+<p><a href="dividas">← Dívidas</a></p>
+
+@if (_divida is null)
+{
+    @if (Erro is not null)
+    {
+        <div class="cartao erro-cartao" role="alert">
+            <strong>Não foi possível carregar a dívida.</strong>
+            <p>@Erro</p>
+            <button class="botao" @onclick="RecarregarAsync">Tentar de novo</button>
+        </div>
+    }
+    else
+    {
+        <div class="girando" role="status" aria-label="Carregando"></div>
+    }
+}
+else
+{
+    var hoje = Relogio.Hoje;
+    var juros = _divida.ValorTotal - _divida.ValorEmprestado;
+    var multa = _divida.ValorRestante - (_divida.ValorTotal - _divida.ValorPago);
+    var primeiro = _divida.Parcelas.Count > 0 ? _divida.Parcelas.Min(p => p.DataVencimento) : (DateOnly?)null;
+    var ultimo = _divida.Parcelas.Count > 0 ? _divida.Parcelas.Max(p => p.DataVencimento) : (DateOnly?)null;
+    var numero = WhatsAppLinkBuilder.NormalizarTelefone(_divida.DevedorTelefone);
+
+    <div class="cartao hero">
+        <div class="divida-topo">
+            <Avatar Nome="@_divida.DevedorNome" Classe="grande" />
+            <div class="divida-quem">
+                <strong class="hero-nome">@_divida.DevedorNome</strong>
+                <span class="suave">@_divida.Descricao · @Formato.Tipo(_divida.Tipo)</span>
+            </div>
+            <span class="pilula @Formato.Classe(_divida.Status)">@Formato.Status(_divida.Status)</span>
+        </div>
+
+        <div class="hero-valor">
+            <span class="rotulo">Falta pagar</span>
+            <strong>@Formato.Moeda(_divida.ValorRestante)</strong>
+            @if (_divida.Status == StatusDivida.Ativa && multa >= 0.01m)
+            {
+                <span class="suave">inclui @Formato.Moeda(multa) de multa por atraso</span>
+            }
+        </div>
+
+        <Progresso Pago="@_divida.ValorPago" Total="@_divida.ValorTotal" />
+        <div class="suave legenda">
+            Pago @Formato.Moeda(_divida.ValorPago) de @Formato.Moeda(_divida.ValorTotal)
+            (@Formato.Porcentagem(_divida.ValorPago, _divida.ValorTotal)%)
+        </div>
+
+        <div class="grade-3">
+            <div>
+                <span class="rotulo">Emprestado</span>
+                <strong>@Formato.Moeda(_divida.ValorEmprestado)</strong>
+            </div>
+            <div>
+                <span class="rotulo">Juros (@Formato.Percentual(_divida.TaxaJuros))</span>
+                <strong>@Formato.Moeda(juros)</strong>
+            </div>
+            <div>
+                <span class="rotulo">Total</span>
+                <strong>@Formato.Moeda(_divida.ValorTotal)</strong>
+            </div>
+        </div>
+
+        <dl class="datas">
+            <div><dt>Emprestado em</dt><dd>@Formato.Data(_divida.DataEmprestimo)</dd></div>
+            @if (primeiro is { } p1)
+            {
+                <div><dt>@(_divida.Parcelas.Count > 1 ? "1º vencimento" : "Vencimento")</dt><dd>@Formato.Data(p1)</dd></div>
+            }
+            @if (ultimo is { } pu && _divida.Parcelas.Count > 1)
+            {
+                <div><dt>Último vencimento</dt><dd>@Formato.Data(pu)</dd></div>
+            }
+        </dl>
+
+        @if (!string.IsNullOrWhiteSpace(_divida.Observacao))
+        {
+            <p class="nota">@_divida.Observacao</p>
+        }
+
+        @if (numero is not null)
+        {
+            <div class="contato">
+                <a class="botao-leve" href="https://wa.me/@numero" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                <a class="botao-leve" href="tel:+@numero">Ligar</a>
+                <span class="suave">@Formato.Telefone(_divida.DevedorTelefone)</span>
+            </div>
+        }
+    </div>
+
+    @if (Erro is not null)
+    {
+        <p class="erro" role="alert">@Erro</p>
+    }
+
+    <h2>Parcelas</h2>
+    @foreach (var p in _divida.Parcelas)
+    {
+        var selecionada = p.Id == _parcelaId;
+        var aberta = p.Status != StatusParcela.Paga;
+        var prazo = Formato.PrazoDe(p.DataVencimento, hoje);
+        var multaParcela = p.ValorRestante - (p.ValorPrevisto - p.ValorPago);
+        <div class="cartao parcela @(selecionada ? "selecionado" : "")">
+            <button class="parcela-cabecalho" type="button" @onclick="() => Alternar(p)" aria-expanded="@selecionada">
+                <span class="data-tile @Formato.Classe(p.Status)">
+                    <span class="dia">@Formato.Dia(p.DataVencimento)</span>
+                    <span class="mes">@Formato.Mes(p.DataVencimento)</span>
+                </span>
+                <span class="parcela-info">
+                    <strong>Parcela @p.Numero de @_divida.Parcelas.Count</strong>
+                    <span class="suave">@Formato.Data(p.DataVencimento) · @Formato.Status(p.Status)</span>
+                    @if (aberta && _divida.Status == StatusDivida.Ativa)
+                    {
+                        <span class="prazo @prazo.Classe">@prazo.Texto</span>
+                    }
+                </span>
+                <span class="parcela-valor">
+                    <strong>@Formato.Moeda(p.ValorRestante)</strong>
+                    <span class="suave">de @Formato.Moeda(p.ValorPrevisto)</span>
+                </span>
+            </button>
+
+            @if (selecionada)
+            {
+                <div class="parcela-corpo">
+                    <Progresso Pago="@p.ValorPago" Total="@p.ValorPrevisto" />
+                    <div class="grade-3">
+                        <div><span class="rotulo">Previsto</span><strong>@Formato.Moeda(p.ValorPrevisto)</strong></div>
+                        <div><span class="rotulo">Pago</span><strong>@Formato.Moeda(p.ValorPago)</strong></div>
+                        <div>
+                            <span class="rotulo">@(multaParcela >= 0.01m ? "Multa" : "Falta")</span>
+                            <strong>@Formato.Moeda(multaParcela >= 0.01m ? multaParcela : p.ValorRestante)</strong>
+                        </div>
+                    </div>
+
+                    @if (PodeEditar && p.ValorRestante > 0)
+                    {
+                        <form @onsubmit="RegistrarPagamentoAsync" @onsubmit:preventDefault>
+                            <label for="valorPag">Valor do pagamento</label>
+                            <div class="campo-moeda">
+                                <span>R$</span>
+                                <input id="valorPag" type="text" inputmode="decimal" @bind="_valorPagamento" @bind:event="oninput" autocomplete="off" />
+                            </div>
+                            <div class="atalhos">
+                                <button type="button" class="chip" @onclick="() => DefinirValor(p.ValorRestante)">Tudo (@Formato.Moeda(p.ValorRestante))</button>
+                                @if (p.ValorRestante > 1m)
+                                {
+                                    <button type="button" class="chip" @onclick="() => DefinirValor(decimal.Round(p.ValorRestante / 2m, 2, MidpointRounding.AwayFromZero))">Metade</button>
+                                }
+                            </div>
+
+                            <label for="dataPag">Data do pagamento</label>
+                            <input id="dataPag" type="date" @bind="_dataPagamento" />
+
+                            <label for="obsPag">Observação (opcional)</label>
+                            <input id="obsPag" type="text" @bind="_observacaoPagamento" @bind:event="oninput" autocomplete="off" />
+
+                            <button class="botao" type="submit" disabled="@Ocupado">Registrar pagamento</button>
+                        </form>
+                        <button class="botao botao-secundario" type="button" disabled="@Ocupado" @onclick="RenovarComJurosAsync">
+                            Cobrar juros e renovar (+30 dias)
+                        </button>
+                    }
+
+                    @if (p.Pagamentos.Count > 0)
+                    {
+                        <h3>Pagamentos desta parcela</h3>
+                        @foreach (var pg in p.Pagamentos)
+                        {
+                            <div class="pagamento">
+                                <span class="data-tile pequeno ok">
+                                    <span class="dia">@Formato.Dia(pg.DataPagamento)</span>
+                                    <span class="mes">@Formato.Mes(pg.DataPagamento)</span>
+                                </span>
+                                <div class="pagamento-info">
+                                    <strong>@Formato.Moeda(pg.Valor)</strong>
+                                    <div class="suave">@Formato.Data(pg.DataPagamento)@(string.IsNullOrWhiteSpace(pg.Observacao) ? "" : " · " + pg.Observacao)</div>
+                                </div>
+                                <button class="botao-leve botao-perigo" type="button" disabled="@Ocupado" @onclick="() => ExcluirPagamentoAsync(pg)">Excluir</button>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (PodeEditar)
+    {
+        <details class="cartao ajuste">
+            <summary>Alterar a taxa de juros</summary>
+            <form @onsubmit="AlterarJurosAsync" @onsubmit:preventDefault>
+                <label for="juros">Taxa de juros (%)</label>
+                <div class="linha-campo">
+                    <input id="juros" type="text" inputmode="decimal" @bind="_jurosTexto" @bind:event="oninput" autocomplete="off" />
+                    <button class="botao-leve" type="submit" disabled="@Ocupado">Salvar</button>
+                </div>
+                <p class="suave dica">As parcelas ainda sem pagamento são recalculadas com a nova taxa.</p>
+            </form>
+        </details>
+
+        <button class="botao botao-perigo-cheio" type="button" disabled="@Ocupado" @onclick="CancelarDividaAsync">Cancelar esta dívida</button>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private DividaDetalheDto? _divida;
+    private Guid? _parcelaId;
+    private string? _valorPagamento;
+    private DateOnly _dataPagamento;
+    private string? _observacaoPagamento;
+    private string? _jurosTexto;
+
+    private bool PodeEditar => _divida?.Status == StatusDivida.Ativa;
+
+    protected override Task OnParametersSetAsync() => RecarregarAsync();
+
+    private Task RecarregarAsync() => ExecutarAsync(CarregarInternoAsync);
+
+    /// <summary>Lê a dívida de novo, mantendo a parcela aberta; sem ela, abre a primeira que ainda tem saldo.</summary>
+    private async Task CarregarInternoAsync()
+    {
+        var resultado = await Dividas.ObterAsync(Id);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        _divida = resultado.Valor;
+        _jurosTexto = (_divida!.TaxaJuros * 100m).ToString("0.##");
+
+        var atual = _divida.Parcelas.FirstOrDefault(p => p.Id == _parcelaId)
+                    ?? _divida.Parcelas.FirstOrDefault(p => p.ValorRestante > 0);
+        Abrir(atual);
+    }
+
+    /// <summary>Tocar na parcela já aberta a fecha; tocar em outra abre essa.</summary>
+    private void Alternar(ParcelaDto parcela)
+    {
+        if (parcela.Id == _parcelaId) _parcelaId = null;
+        else Abrir(parcela);
+    }
+
+    /// <summary>Abre a parcela e deixa o formulário de pagamento pronto: saldo restante, hoje, sem observação.</summary>
+    private void Abrir(ParcelaDto? parcela)
+    {
+        _parcelaId = parcela?.Id;
+        _dataPagamento = Relogio.Hoje;
+        _observacaoPagamento = null;
+        _valorPagamento = parcela is { ValorRestante: > 0 } ? parcela.ValorRestante.ToString("N2") : null;
+    }
+
+    private void DefinirValor(decimal valor) => _valorPagamento = valor.ToString("N2");
+
+    private ParcelaDto? ParcelaAberta => _divida?.Parcelas.FirstOrDefault(p => p.Id == _parcelaId);
+
+    private Task AlterarJurosAsync() => ExecutarAsync(async () =>
+    {
+        if (!Entrada.TentarDecimal(_jurosTexto, out var percentual) || percentual < 0m)
+        { Erro = "Taxa de juros inválida."; return; }
+
+        var resultado = await Dividas.AlterarTaxaJurosAsync(Id, percentual / 100m);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Juros atualizados.");
+        Avisos.NotificarNotificacoesAlteradas();
+        await CarregarInternoAsync();
+    });
+
+    private Task RegistrarPagamentoAsync() => ExecutarAsync(async () =>
+    {
+        if (ParcelaAberta is not { } parcela) { Erro = "Selecione uma parcela."; return; }
+        if (!Entrada.TentarDecimal(_valorPagamento, out var valor)) { Erro = "Valor inválido."; return; }
+
+        var comando = new RegistrarPagamentoCommand(parcela.Id, valor, _dataPagamento, Entrada.NuloSeVazio(_observacaoPagamento));
+        var resultado = await Pagamentos.RegistrarAsync(comando);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar(resultado.Valor!.DividaQuitada ? "Pagamento registrado. Dívida quitada!" : "Pagamento registrado.");
+        Avisos.NotificarNotificacoesAlteradas();
+        await CarregarInternoAsync();
+    });
+
+    private Task RenovarComJurosAsync() => ExecutarAsync(async () =>
+    {
+        if (ParcelaAberta is not { } parcela) { Erro = "Selecione uma parcela."; return; }
+        if (!await Confirmacao.ConfirmarAsync("Cobrar juros e renovar a dívida por mais 30 dias?")) return;
+
+        var resultado = await Pagamentos.RenovarComJurosAsync(new RenovarParcelaComJurosCommand(parcela.Id, Relogio.Hoje));
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Juros cobrados e dívida renovada.");
+        Avisos.NotificarNotificacoesAlteradas();
+        await CarregarInternoAsync();
+    });
+
+    private Task ExcluirPagamentoAsync(PagamentoDto pagamento) => ExecutarAsync(async () =>
+    {
+        if (!await Confirmacao.ConfirmarAsync("Excluir este pagamento?")) return;
+
+        var resultado = await Pagamentos.ExcluirAsync(pagamento.Id);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Pagamento excluído.");
+        await CarregarInternoAsync();
+    });
+
+    private Task CancelarDividaAsync() => ExecutarAsync(async () =>
+    {
+        if (!await Confirmacao.ConfirmarAsync("Cancelar esta dívida? As notificações pendentes serão descartadas.")) return;
+
+        var resultado = await Dividas.CancelarAsync(Id);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Dívida cancelada.");
+        Avisos.NotificarNotificacoesAlteradas();
+        await CarregarInternoAsync();
+    });
+}

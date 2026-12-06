@@ -1,0 +1,177 @@
+@page "/notificacoes"
+@inherits PaginaBase
+@inject NotificacaoService Servico
+@inject AvisosDoApp Avisos
+
+<PageTitle>Avisos</PageTitle>
+
+<div class="linha-titulo">
+    <h2>Avisos</h2>
+    <button class="botao-leve" @onclick="GerarAsync" disabled="@Ocupado">Gerar avisos</button>
+</div>
+
+<div class="chips" role="tablist">
+    <button class="chip @(_aba == Aba.Pendentes ? "ativo" : "")" role="tab" aria-selected="@(_aba == Aba.Pendentes)"
+            @onclick="() => TrocarAsync(Aba.Pendentes)">Pendentes@(_pendentes is null ? "" : $" ({_pendentes.Count})")</button>
+    <button class="chip @(_aba == Aba.Enviados ? "ativo" : "")" role="tab" aria-selected="@(_aba == Aba.Enviados)"
+            @onclick="() => TrocarAsync(Aba.Enviados)">Enviados</button>
+</div>
+
+@if (Erro is not null)
+{
+    <p class="erro" role="alert">@Erro</p>
+}
+
+@if (_aba == Aba.Pendentes)
+{
+    <p class="suave">
+        Toque em <strong>Enviar no WhatsApp</strong>: o WhatsApp abre com a mensagem pronta, e o aviso passa para
+        "Enviados". Você só precisa tocar em enviar lá.
+    </p>
+
+    @if (_pendentes is null)
+    {
+        <div class="girando" role="status" aria-label="Carregando"></div>
+    }
+    else if (_pendentes.Count == 0)
+    {
+        <p class="suave">Nenhum aviso pendente. Toque em "Gerar avisos" para criar os lembretes e cobranças do dia.</p>
+    }
+    else
+    {
+        @foreach (var n in _pendentes)
+        {
+            var link = WhatsAppLinkBuilder.MontarLink(n.Telefone, n.Mensagem);
+            <div class="cartao">
+                <div class="item-topo">
+                    <strong>@n.DevedorNome</strong>
+                    <span class="pilula @(n.Tipo == TipoNotificacao.Atraso ? "perigo" : "neutro")">@Formato.Tipo(n.Tipo)</span>
+                </div>
+                <div class="suave">
+                    @n.Descricao@(n.NumeroParcela is { } np ? $" · parcela {np}" : "")
+                    @if (n.Vencimento is { } v)
+                    {
+                        <span> · vence @Formato.Data(v)</span>
+                    }
+                    @if (n.Valor is { } valor)
+                    {
+                        <span> · @Formato.Moeda(valor)</span>
+                    }
+                </div>
+                <details>
+                    <summary>Ver mensagem</summary>
+                    <p class="mensagem">@n.Mensagem</p>
+                </details>
+
+                @if (link is not null)
+                {
+                    <a class="botao botao-link" href="@link" target="_blank" rel="noopener noreferrer"
+                       @onclick="() => MarcarEnviadaAsync(n)">Enviar no WhatsApp</a>
+                }
+                else
+                {
+                    <p class="erro">Telefone inválido ou ausente. Corrija em Devedores.</p>
+                }
+                <button class="botao botao-secundario" type="button" disabled="@Ocupado" @onclick="() => IgnorarAsync(n)">Ignorar</button>
+            </div>
+        }
+    }
+}
+else
+{
+    @if (_enviados is null)
+    {
+        <div class="girando" role="status" aria-label="Carregando"></div>
+    }
+    else if (_enviados.Count == 0)
+    {
+        <p class="suave">Nenhum aviso enviado ainda.</p>
+    }
+    else
+    {
+        @foreach (var n in _enviados)
+        {
+            <div class="cartao">
+                <div class="item-topo">
+                    <strong>@n.DevedorNome</strong>
+                    <span class="pilula neutro">@Formato.Tipo(n.Tipo)</span>
+                </div>
+                <div class="suave">
+                    Enviado em @Formato.DataHora(n.DataEnvio ?? n.DataGeracao)
+                    @if (n.Valor is { } valor)
+                    {
+                        <span> · @Formato.Moeda(valor)</span>
+                    }
+                </div>
+                <details>
+                    <summary>Ver mensagem</summary>
+                    <p class="mensagem">@n.Mensagem</p>
+                </details>
+            </div>
+        }
+    }
+}
+
+@code {
+    private enum Aba { Pendentes, Enviados }
+
+    private Aba _aba = Aba.Pendentes;
+    private IReadOnlyList<NotificacaoDto>? _pendentes;
+    private IReadOnlyList<NotificacaoDto>? _enviados;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private Task TrocarAsync(Aba aba)
+    {
+        _aba = aba;
+        return CarregarAsync();
+    }
+
+    private Task CarregarAsync() => ExecutarAsync(CarregarInternoAsync);
+
+    private async Task CarregarInternoAsync()
+    {
+        if (_aba == Aba.Pendentes)
+        {
+            var lista = await Servico.ListarAsync(StatusNotificacao.Pendente);
+            _pendentes = lista.Where(n => n.Tipo != TipoNotificacao.PagamentoRecebido).ToList();
+        }
+        else
+        {
+            var lista = await Servico.ListarAsync(StatusNotificacao.Enviada);
+            _enviados = lista
+                .Where(n => n.Tipo != TipoNotificacao.PagamentoRecebido)
+                .OrderByDescending(n => n.DataEnvio ?? n.DataGeracao)
+                .ToList();
+        }
+    }
+
+    private Task GerarAsync() => ExecutarAsync(async () =>
+    {
+        var geradas = await Servico.GerarAsync();
+        Avisos.Mostrar(geradas == 0 ? "Nenhum aviso novo." : $"{geradas} aviso(s) gerado(s).");
+        Avisos.NotificarNotificacoesAlteradas();
+        _aba = Aba.Pendentes;
+        await CarregarInternoAsync();
+    });
+
+    // O link do WhatsApp abre por conta própria (é um link comum); aqui só registramos o envio.
+    private Task MarcarEnviadaAsync(NotificacaoDto n) => ExecutarAsync(async () =>
+    {
+        var resultado = await Servico.EnviarAsync(n.Id);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.NotificarNotificacoesAlteradas();
+        await CarregarInternoAsync();
+    });
+
+    private Task IgnorarAsync(NotificacaoDto n) => ExecutarAsync(async () =>
+    {
+        var resultado = await Servico.IgnorarAsync(n.Id);
+        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+
+        Avisos.Mostrar("Aviso ignorado.");
+        Avisos.NotificarNotificacoesAlteradas();
+        await CarregarInternoAsync();
+    });
+}

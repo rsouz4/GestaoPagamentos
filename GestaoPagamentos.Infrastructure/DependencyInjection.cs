@@ -1,5 +1,8 @@
+using GestaoPagamentos.Application.Autenticacao;
 using GestaoPagamentos.Application.Notificacoes;
+using GestaoPagamentos.Application.Persistence;
 using GestaoPagamentos.Infrastructure.Notificacoes;
+using GestaoPagamentos.Nuvem;
 using GestaoPagamentos.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -31,6 +34,34 @@ public static class DependencyInjection
 
         services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite(connectionString));
 
+        // Login: "Nenhuma" (SQLite local, abre direto) ou "Supabase" (e-mail e senha). O app que usa
+        // este método precisa registrar um ISessionStore para guardar a sessão.
+        var modoAutenticacao = configuration["Autenticacao:Modo"] ?? "Nenhuma";
+        var autenticaComSupabase = string.Equals(modoAutenticacao, "Supabase", StringComparison.OrdinalIgnoreCase);
+        if (autenticaComSupabase)
+        {
+            services.AddSupabaseAutenticacao(configuration.GetSection("Supabase").Get<SupabaseConfig>() ?? new SupabaseConfig());
+        }
+        else
+        {
+            services.AddSingleton<IAuthService, SemAutenticacao>();
+        }
+
+        // Onde ficam os dados: "Sqlite" (arquivo local, padrão) ou "Supabase" (nuvem; exige o login Supabase,
+        // porque é o login que libera as linhas do usuário).
+        if (ArmazenaNoSupabase(configuration))
+        {
+            if (!autenticaComSupabase)
+                throw new InvalidOperationException(
+                    "Armazenamento:Modo = Supabase exige Autenticacao:Modo = Supabase.");
+
+            services.AddSupabaseArmazenamento();
+        }
+        else
+        {
+            services.AddSingleton<IUnitOfWorkFactory, EfUnitOfWorkFactory>();
+        }
+
         // Registra serviço de automação WhatsApp
         var whatsappConfig = configuration.GetSection("WhatsAppAutomation").Get<PlaywrightWhatsAppConfig>()
             ?? new PlaywrightWhatsAppConfig();
@@ -38,6 +69,23 @@ public static class DependencyInjection
         services.AddScoped<IWhatsAppAutomationService, PlaywrightWhatsAppService>();
 
         return services;
+    }
+
+    private static bool ArmazenaNoSupabase(IConfiguration configuration) =>
+        string.Equals(configuration["Armazenamento:Modo"], "Supabase", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Prepara o armazenamento na abertura do app: aplica as migrações do SQLite. No modo Supabase
+    /// não há nada a preparar no computador (o esquema vive no banco da nuvem).
+    /// </summary>
+    public static async Task InicializarInfraestruturaAsync(this IServiceProvider services, CancellationToken ct = default)
+    {
+        var configuracao = services.GetService<IConfiguration>();
+        if (configuracao is not null && ArmazenaNoSupabase(configuracao)) return;
+
+        var dbFactory = services.GetRequiredService<IDbContextFactory<AppDbContext>>();
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await db.Database.MigrateAsync(ct);
     }
 
     private static string? GetDataSourcePath(string connectionString)

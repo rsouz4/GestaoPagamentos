@@ -45,6 +45,7 @@ public sealed record DividaDetalheDto(
     decimal ValorTotal,
     decimal ValorPago,
     decimal ValorRestante,
+    DateOnly DataEmprestimo,
     IReadOnlyList<ParcelaDto> Parcelas);
 
 public sealed record CriarDividaCommand(
