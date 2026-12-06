@@ -352,6 +352,75 @@ public sealed class NotificacaoServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task EnviarPendentesViaWhatsAppWeb_SemLogin_NaoTentaNenhumAvisoEMantemTodosPendentes()
+    {
+        _a.Automacao.Autenticado = false;
+        foreach (var nome in new[] { "Ana", "Bia", "Caio" })
+        {
+            var devedor = await _a.CriarDevedorAsync(nome, "11987654321");
+            await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        }
+
+        var iniciou = false;
+        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero, _ => iniciou = true);
+
+        Assert.True(r.NaoAutenticado);
+        Assert.Equal(3, r.Total);
+        Assert.Equal(0, r.Enviadas);
+        Assert.Equal(0, r.Falhadas);
+        Assert.False(iniciou);
+        Assert.Equal(1, _a.Automacao.VerificacoesDeLogin);
+        Assert.Empty(_a.Automacao.Enviadas);
+        Assert.Equal(3, await _a.Notificacoes.ContarPendentesAsync());
+    }
+
+    [Fact]
+    public async Task EnviarPendentesViaWhatsAppWeb_ComLogin_EnviaAtrasoEVencimentoEMarcaComoEnviadas()
+    {
+        var devedor = await _a.CriarDevedorAsync("Maria", "11987654321");
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: 0);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: 2); // Lembrete: fora do envio automático
+
+        int? anunciados = null;
+        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero, q => anunciados = q);
+
+        Assert.False(r.NaoAutenticado);
+        Assert.Equal(2, r.Total);
+        Assert.Equal(2, r.Enviadas);
+        Assert.Equal(0, r.Falhadas);
+        Assert.Equal(2, anunciados);
+        Assert.Equal(2, _a.Automacao.Enviadas.Count);
+        Assert.Equal(1, await _a.Notificacoes.ContarPendentesAsync()); // só o lembrete
+    }
+
+    [Fact]
+    public async Task EnviarPendentesViaWhatsAppWeb_QuandoUmEnvioFalha_ContinuaNosDemais()
+    {
+        var bom = await _a.CriarDevedorAsync("Bom", "11987654321");
+        var ruim = await _a.CriarDevedorAsync("Ruim", "123");
+        await _a.CriarDividaAsync(ruim, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(bom, diasAteVencimento: -1);
+
+        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero);
+
+        Assert.Equal(2, r.Total);
+        Assert.Equal(1, r.Enviadas);
+        Assert.Equal(1, r.Falhadas);
+        Assert.False(r.NaoAutenticado);
+    }
+
+    [Fact]
+    public async Task EnviarPendentesViaWhatsAppWeb_SemAvisos_NaoVerificaLogin()
+    {
+        var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero);
+
+        Assert.Equal(0, r.Total);
+        Assert.False(r.NaoAutenticado);
+        Assert.Equal(0, _a.Automacao.VerificacoesDeLogin);
+    }
+
+    [Fact]
     public async Task EnviarViaWhatsAppWeb_NotificacaoInexistente_Lanca()
     {
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(

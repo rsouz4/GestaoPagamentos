@@ -220,6 +220,84 @@ public sealed class NotificacaoService(
         return new LoteResultado(enviadas, puladas, false);
     }
 
+    /// <summary>
+    /// Gera os avisos do dia e envia, pelo WhatsApp Web, os pendentes de Atraso e Vencimento, esperando
+    /// <paramref name="intervaloEntreEnvios"/> entre eles. Antes de enviar, confirma que o WhatsApp Web está
+    /// logado; se não estiver, para sem tentar nenhum aviso (todos continuam pendentes).
+    /// </summary>
+    /// <param name="aoIniciar">Chamado com a quantidade de avisos, depois de confirmado o login.</param>
+    public async Task<AutoEnvioResultado> EnviarPendentesViaWhatsAppWebAsync(
+        IWhatsAppAutomationService automationService,
+        TimeSpan intervaloEntreEnvios,
+        Action<int>? aoIniciar = null,
+        CancellationToken ct = default)
+    {
+        await GerarAsync(ct);
+
+        var pendentes = (await ListarAsync(StatusNotificacao.Pendente, null, ct))
+            .Where(n => n.Tipo is TipoNotificacao.Atraso or TipoNotificacao.Vencimento)
+            .ToList();
+
+        if (pendentes.Count == 0)
+            return new AutoEnvioResultado(0, 0, 0, false, false);
+
+        if (!await automationService.VerificarAutenticacaoAsync(ct))
+        {
+            _logger.LogWarning(
+                "WhatsApp Web não autenticado: {Quantidade} aviso(s) continuam pendentes e serão tentados na próxima abertura",
+                pendentes.Count);
+            return new AutoEnvioResultado(pendentes.Count, 0, 0, true, false);
+        }
+
+        aoIniciar?.Invoke(pendentes.Count);
+
+        var enviadas = 0;
+        var falhadas = 0;
+
+        for (var i = 0; i < pendentes.Count; i++)
+        {
+            if (ct.IsCancellationRequested)
+                return new AutoEnvioResultado(pendentes.Count, enviadas, falhadas, false, true);
+
+            var aviso = pendentes[i];
+            try
+            {
+                _logger.LogInformation("Enviando notificação {Numero}/{Total} para {Devedor}", i + 1, pendentes.Count, aviso.DevedorNome);
+
+                if (await EnviarViaWhatsAppWebAsync(aviso.Id, automationService, ct)) enviadas++;
+                else
+                {
+                    falhadas++;
+                    _logger.LogWarning("Falha ao enviar notificação para {Devedor}", aviso.DevedorNome);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return new AutoEnvioResultado(pendentes.Count, enviadas, falhadas, false, true);
+            }
+            catch (Exception ex)
+            {
+                falhadas++;
+                _logger.LogError(ex, "Exceção ao enviar notificação para {Devedor}", aviso.DevedorNome);
+            }
+
+            // Intervalo entre envios para evitar bloqueio do WhatsApp
+            if (i < pendentes.Count - 1 && intervaloEntreEnvios > TimeSpan.Zero)
+            {
+                try
+                {
+                    await Task.Delay(intervaloEntreEnvios, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return new AutoEnvioResultado(pendentes.Count, enviadas, falhadas, false, true);
+                }
+            }
+        }
+
+        return new AutoEnvioResultado(pendentes.Count, enviadas, falhadas, false, false);
+    }
+
     public async Task<bool> EnviarViaWhatsAppWebAsync(Guid notificacaoId, IWhatsAppAutomationService automationService, CancellationToken ct = default)
     {
         await using var uow = await uowFactory.CriarAsync(ct);

@@ -20,3 +20,9 @@ public sealed record NotificacaoDto(
 public sealed record LoteProgresso(int Atual, int Total, string DevedorNome);
 
 public sealed record LoteResultado(int Enviadas, int Puladas, bool Cancelado);
+
+/// <summary>
+/// Resultado do envio automático pelo WhatsApp Web. <paramref name="NaoAutenticado"/> indica que nada foi enviado
+/// porque o WhatsApp Web não estava logado; os avisos continuam pendentes para a próxima vez.
+/// </summary>
+public sealed record AutoEnvioResultado(int Total, int Enviadas, int Falhadas, bool NaoAutenticado, bool Cancelado);

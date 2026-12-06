@@ -1,7 +1,5 @@
 using GestaoPagamentos.Application.Notificacoes;
-using GestaoPagamentos.Domain.Notificacoes;
 using GestaoPagamentos.Infrastructure.Notificacoes;
-using GestaoPagamentos.Wpf.Notificacoes;
 using GestaoPagamentos.Wpf.Shell;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +16,8 @@ public sealed class NotificacaoAutoEnvioService(
     private bool _executando;
 
     /// <summary>
-    /// Executa envio automático de notificações pendentes de atraso ao iniciar a aplicação.
+    /// Ao iniciar a aplicação, envia pelo WhatsApp Web os avisos pendentes de atraso e de vencimento.
+    /// Se o WhatsApp Web não estiver logado, não tenta nenhum aviso: eles ficam pendentes para a próxima abertura.
     /// </summary>
     public async Task ExecutarEnvioAutomaticoAoIniciarAsync(CancellationToken ct = default)
     {
@@ -40,104 +39,44 @@ public sealed class NotificacaoAutoEnvioService(
             _executando = true;
             logger.LogInformation("Iniciando auto-envio de notificações ao startup");
 
-            await notificacaoService.GerarAsync(ct);
+            var resultado = await notificacaoService.EnviarPendentesViaWhatsAppWebAsync(
+                automationService,
+                whatsAppConfig.IntervaloEntreEnvios,
+                quantidade =>
+                {
+                    logger.LogInformation("Iniciando envio automático de {Quantidade} notificação(ões)", quantidade);
+                    appEvents.MostrarToast($"🤖 Enviando {quantidade} notificação(ões) automaticamente...");
+                },
+                ct);
 
-            // Busca notificações pendentes de atraso e de vencimento
-            var notificacoes = (await notificacaoService.ListarAsync(
-                    StatusNotificacao.Pendente,
-                    null,
-                    ct))
-                .Where(n => n.Tipo is TipoNotificacao.Atraso or TipoNotificacao.Vencimento)
-                .ToList();
-
-            if (notificacoes.Count == 0)
-            {
-                logger.LogInformation("Nenhuma notificação de atraso pendente para enviar");
-                return;
-            }
-
-            var comTelefonValido = notificacoes.ToList();
-
-            if (comTelefonValido.Count == 0)
+            if (resultado.Total == 0)
             {
                 logger.LogInformation("Nenhuma notificação pendente para enviar");
                 return;
             }
 
-            logger.LogInformation(
-                "Iniciando envio automático de {Quantidade} notificação(ões) de atraso",
-                comTelefonValido.Count);
-
-            appEvents.MostrarToast($"🤖 Enviando {comTelefonValido.Count} notificação(ões) automaticamente...");
-
-            int enviadas = 0;
-            int falhadas = 0;
-
-            for (int i = 0; i < comTelefonValido.Count; i++)
+            if (resultado.NaoAutenticado)
             {
-                if (ct.IsCancellationRequested)
-                {
-                    logger.LogWarning("Auto-envio cancelado pelo usuário");
-                    break;
-                }
-
-                var notificacao = comTelefonValido[i];
-
-                try
-                {
-                    logger.LogInformation(
-                        "Enviando notificação {Numero}/{Total} para {Devedor}",
-                        i + 1,
-                        comTelefonValido.Count,
-                        notificacao.DevedorNome);
-
-                    var resultado = await notificacaoService.EnviarViaWhatsAppWebAsync(
-                        notificacao.Id,
-                        automationService,
-                        ct);
-
-                    if (resultado)
-                    {
-                        enviadas++;
-                        logger.LogInformation(
-                            "✓ Notificação enviada com sucesso: {DevedorNome}",
-                            notificacao.DevedorNome);
-                    }
-                    else
-                    {
-                        falhadas++;
-                        logger.LogWarning(
-                            "✗ Falha ao enviar notificação para {DevedorNome}",
-                            notificacao.DevedorNome);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    falhadas++;
-                    logger.LogError(
-                        ex,
-                        "Exceção ao enviar notificação para {DevedorNome}",
-                        notificacao.DevedorNome);
-                }
-
-                // Intervalo entre envios para evitar bloqueio do WhatsApp
-                if (i < comTelefonValido.Count - 1)
-                {
-                    await Task.Delay(whatsAppConfig.IntervaloEntreEnvios, ct);
-                }
+                appEvents.MostrarToast(
+                    $"⚠️ WhatsApp Web não está logado. {resultado.Total} aviso(s) continuam pendentes; escaneie o QR Code na próxima vez.");
+                return;
             }
 
-            // Toast final com resumo
-            var mensagem = falhadas == 0
-                ? $"✅ Auto-envio concluído: {enviadas} mensagem(ns) enviada(s)"
-                : $"⚠️ Auto-envio concluído: {enviadas} enviada(s), {falhadas} falhada(s)";
+            if (resultado.Cancelado)
+            {
+                logger.LogWarning("Auto-envio cancelado pelo usuário");
+                appEvents.MostrarToast("❌ Auto-envio foi cancelado");
+                return;
+            }
 
-            appEvents.MostrarToast(mensagem);
+            appEvents.MostrarToast(resultado.Falhadas == 0
+                ? $"✅ Auto-envio concluído: {resultado.Enviadas} mensagem(ns) enviada(s)"
+                : $"⚠️ Auto-envio concluído: {resultado.Enviadas} enviada(s), {resultado.Falhadas} falhada(s)");
 
             logger.LogInformation(
                 "Auto-envio finalizado: {Enviadas} enviadas, {Falhadas} falhadas",
-                enviadas,
-                falhadas);
+                resultado.Enviadas,
+                resultado.Falhadas);
         }
         catch (OperationCanceledException)
         {

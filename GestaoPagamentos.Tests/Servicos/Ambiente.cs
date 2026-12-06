@@ -29,6 +29,8 @@ internal sealed class LauncherDeTeste : ILauncher
 internal sealed class AutomacaoDeTeste : IWhatsAppAutomationService
 {
     public bool Resultado { get; set; } = true;
+    public bool Autenticado { get; set; } = true;
+    public int VerificacoesDeLogin { get; private set; }
     public List<(string Telefone, string Mensagem)> Enviadas { get; } = [];
 
     public Task<bool> EnviarMensagemAsync(string telefone, string mensagem, CancellationToken ct = default)
@@ -37,7 +39,11 @@ internal sealed class AutomacaoDeTeste : IWhatsAppAutomationService
         return Task.FromResult(Resultado);
     }
 
-    public Task<bool> VerificarAutenticacaoAsync(CancellationToken ct = default) => Task.FromResult(true);
+    public Task<bool> VerificarAutenticacaoAsync(CancellationToken ct = default)
+    {
+        VerificacoesDeLogin++;
+        return Task.FromResult(Autenticado);
+    }
     public Task FecharAsync(CancellationToken ct = default) => Task.CompletedTask;
 }
 
