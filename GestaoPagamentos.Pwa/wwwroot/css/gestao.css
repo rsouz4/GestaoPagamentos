@@ -1,0 +1,132 @@
+/* Visual do app no celular. Mesma paleta azul do WPF; alvos de toque grandes (48 px) e texto de 16 px
+   nos campos, para o iPhone não aplicar zoom ao tocar neles. */
+
+:root {
+    --azul: #2563EB;
+    --azul-escuro: #1E3A8A;
+    --fundo: #EFF6FF;
+    --texto: #0F172A;
+    --suave: #475569;
+    --borda: #BFDBFE;
+    --cartao: #FFFFFF;
+    --perigo: #BE123C;
+    --sucesso: #047857;
+    --topo-seguro: env(safe-area-inset-top, 0px);
+    --base-segura: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--fundo);
+    color: var(--texto);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.4;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2 { margin: 0 0 .5rem; }
+h2 { font-size: 1.15rem; margin-top: 1.25rem; }
+a { color: var(--azul); }
+
+.app { display: flex; flex-direction: column; min-height: 100dvh; }
+
+.topo {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: calc(10px + var(--topo-seguro)) 16px 10px;
+    background: linear-gradient(135deg, var(--azul-escuro), var(--azul));
+    color: #fff;
+}
+.topo h1 { font-size: 1.1rem; margin: 0; }
+.botao-topo {
+    min-height: 40px; padding: 0 14px; border: 1px solid rgba(255,255,255,.5);
+    border-radius: 10px; background: transparent; color: #fff; font-size: .95rem;
+}
+
+.conteudo {
+    flex: 1; width: 100%; max-width: 720px; margin: 0 auto; box-sizing: border-box;
+    padding: 16px 16px calc(84px + var(--base-segura));
+}
+.conteudo-publico { padding-bottom: 24px; padding-top: calc(16px + var(--topo-seguro)); }
+
+.abas {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    display: flex; background: #fff; border-top: 1px solid var(--borda);
+    padding-bottom: var(--base-segura);
+}
+.abas a {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 56px; gap: 2px; font-size: .75rem; color: var(--suave); text-decoration: none;
+}
+.abas a.active { color: var(--azul); font-weight: 600; }
+.aba-icone { font-size: 1.3rem; line-height: 1; }
+
+.cartao {
+    background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(30, 58, 138, .08);
+}
+.suave { color: var(--suave); font-size: .9rem; }
+
+.grade { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grade .cartao { margin-bottom: 0; }
+.indicador { display: flex; flex-direction: column; gap: 4px; }
+.indicador .rotulo { color: var(--suave); font-size: .8rem; }
+.indicador strong { font-size: 1.2rem; }
+.indicador.perigo strong, .perigo-texto { color: var(--perigo); }
+.indicador.sucesso strong { color: var(--sucesso); }
+
+.linha-titulo { display: flex; align-items: center; justify-content: space-between; }
+.linha-titulo h2 { margin-top: 0; }
+.item-topo { display: flex; justify-content: space-between; gap: 8px; }
+.valor { font-weight: 700; white-space: nowrap; }
+
+label { display: block; margin: 14px 0 4px; font-size: .9rem; color: var(--suave); }
+input[type=email], input[type=password], input[type=text] {
+    width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 12px;
+    border: 1px solid var(--borda); border-radius: 10px; background: #fff;
+    font-size: 16px; color: var(--texto);
+}
+input:focus { outline: 2px solid var(--azul); outline-offset: 1px; }
+.opcao { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--texto); font-size: .95rem; }
+.opcao input { width: 22px; height: 22px; }
+
+.botao {
+    width: 100%; min-height: 48px; margin-top: 16px; border: 0; border-radius: 12px;
+    background: linear-gradient(135deg, var(--azul-escuro), var(--azul)); color: #fff;
+    font-size: 1rem; font-weight: 600;
+}
+.botao:disabled { opacity: .6; }
+.botao-leve {
+    min-height: 40px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 10px;
+    background: #fff; color: var(--azul); font-size: .95rem;
+}
+
+.erro { color: var(--perigo); margin: 12px 0 0; }
+.erro-cartao { border-color: var(--perigo); }
+
+.tela-central {
+    min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: calc(16px + var(--topo-seguro)) 16px calc(16px + var(--base-segura)); box-sizing: border-box;
+}
+.login { width: 100%; max-width: 400px; }
+.logo {
+    width: 48px; height: 48px; border-radius: 12px; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--azul-escuro), var(--azul)); color: #fff; font-size: 1.6rem; font-weight: 700;
+}
+
+.girando {
+    width: 36px; height: 36px; margin: 24px auto; border-radius: 50%;
+    border: 4px solid var(--borda); border-top-color: var(--azul); animation: gira .8s linear infinite;
+}
+@keyframes gira { to { transform: rotate(360deg); } }
+
+.diagnostico { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.diagnostico th { text-align: left; font-weight: 600; padding: 8px 8px 8px 0; vertical-align: top; width: 42%; }
+.diagnostico td { padding: 8px 0; word-break: break-word; }
+.diagnostico tr + tr { border-top: 1px solid var(--borda); }
+.diagnostico .ok { color: var(--sucesso); }
+.diagnostico .falha { color: var(--perigo); font-weight: 600; }

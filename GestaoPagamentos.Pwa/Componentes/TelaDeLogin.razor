@@ -1,0 +1,58 @@
+@inject SessaoUsuario Sessao
+
+<div class="tela-central">
+    <form class="cartao login" @onsubmit="EntrarAsync" @onsubmit:preventDefault>
+        <div class="logo">$</div>
+        <h1>Entrar</h1>
+        <p class="suave">Use o e-mail e a senha da sua conta.</p>
+
+        <label for="email">E-mail</label>
+        <input id="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none"
+               autocorrect="off" spellcheck="false" @bind="_email" @bind:event="oninput" />
+
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" autocomplete="current-password" @bind="_senha" @bind:event="oninput" />
+
+        <label class="opcao">
+            <input type="checkbox" @bind="_manter" />
+            Manter conectado neste aparelho
+        </label>
+
+        @if (_erro is not null)
+        {
+            <p class="erro" role="alert">@_erro</p>
+        }
+
+        <button class="botao" type="submit" disabled="@_ocupado">@(_ocupado ? "Entrando…" : "Entrar")</button>
+    </form>
+</div>
+
+@code {
+    private string _email = string.Empty;
+    private string _senha = string.Empty;
+    private bool _manter = true;
+    private bool _ocupado;
+    private string? _erro;
+
+    private async Task EntrarAsync()
+    {
+        if (_ocupado) return;
+
+        _ocupado = true;
+        _erro = null;
+        try
+        {
+            var resultado = await Sessao.EntrarAsync(_email, _senha, _manter);
+            if (!resultado.Sucesso) _erro = resultado.Erro;
+            else _senha = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            _erro = $"Não foi possível entrar: {ex.Message}";
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+    }
+}

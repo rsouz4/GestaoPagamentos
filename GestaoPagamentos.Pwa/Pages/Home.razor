@@ -1,0 +1,91 @@
+﻿@page "/"
+@inject RelatorioService Relatorios
+
+<PageTitle>Início</PageTitle>
+
+<div class="linha-titulo">
+    <h2>Resumo</h2>
+    <button class="botao-leve" @onclick="CarregarAsync" disabled="@_carregando">Atualizar</button>
+</div>
+
+@if (_carregando && _resumo is null)
+{
+    <div class="girando" role="status" aria-label="Carregando"></div>
+}
+else if (_erro is not null)
+{
+    <div class="cartao erro-cartao" role="alert">
+        <strong>Não foi possível carregar.</strong>
+        <p>@_erro</p>
+        <button class="botao" @onclick="CarregarAsync">Tentar de novo</button>
+    </div>
+}
+else if (_resumo is not null)
+{
+    <div class="grade">
+        <div class="cartao indicador">
+            <span class="rotulo">A receber</span>
+            <strong>@Formato.Moeda(_resumo.TotalARreceber)</strong>
+        </div>
+        <div class="cartao indicador perigo">
+            <span class="rotulo">Em atraso</span>
+            <strong>@Formato.Moeda(_resumo.TotalEmAtraso)</strong>
+        </div>
+        <div class="cartao indicador sucesso">
+            <span class="rotulo">Recebido</span>
+            <strong>@Formato.Moeda(_resumo.TotalRecebido)</strong>
+        </div>
+        <div class="cartao indicador">
+            <span class="rotulo">Dívidas ativas</span>
+            <strong>@_resumo.DividasAtivas</strong>
+        </div>
+    </div>
+
+    <h2>Parcelas em atraso</h2>
+    @if (_atrasadas.Count == 0)
+    {
+        <p class="suave">Nenhuma parcela em atraso.</p>
+    }
+    else
+    {
+        @foreach (var a in _atrasadas)
+        {
+            <div class="cartao item">
+                <div class="item-topo">
+                    <strong>@a.DevedorNome</strong>
+                    <span class="valor perigo-texto">@Formato.Moeda(a.ValorRestante)</span>
+                </div>
+                <div class="suave">@a.Descricao · parcela @a.NumeroParcela</div>
+                <div class="suave">Venceu em @Formato.Data(a.DataVencimento) · @a.DiasAtraso @(a.DiasAtraso == 1 ? "dia" : "dias") de atraso</div>
+            </div>
+        }
+    }
+}
+
+@code {
+    private ResumoDto? _resumo;
+    private IReadOnlyList<ParcelaAtrasadaDto> _atrasadas = [];
+    private bool _carregando;
+    private string? _erro;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        _carregando = true;
+        _erro = null;
+        try
+        {
+            _resumo = await Relatorios.ObterResumoAsync();
+            _atrasadas = await Relatorios.ListarAtrasadosAsync();
+        }
+        catch (Exception ex)
+        {
+            _erro = ex.Message;
+        }
+        finally
+        {
+            _carregando = false;
+        }
+    }
+}

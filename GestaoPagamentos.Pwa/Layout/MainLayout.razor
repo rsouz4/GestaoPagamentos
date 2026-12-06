@@ -1,0 +1,42 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject SessaoUsuario Sessao
+
+@* Todas as telas passam por aqui: sem login, só aparece a tela de entrada. *@
+@if (Sessao.Estado == SessaoUsuario.Situacao.Verificando)
+{
+    <div class="tela-central"><div class="girando" role="status" aria-label="Carregando"></div></div>
+}
+else if (Sessao.Estado == SessaoUsuario.Situacao.Deslogada)
+{
+    <TelaDeLogin />
+}
+else
+{
+    <div class="app">
+        <header class="topo">
+            <h1>Gestão de Pagamentos</h1>
+            <button class="botao-topo" @onclick="Sair">Sair</button>
+        </header>
+
+        <main class="conteudo">@Body</main>
+
+        <nav class="abas" aria-label="Navegação principal">
+            <NavLink href="" Match="NavLinkMatch.All"><span class="aba-icone">📊</span>Início</NavLink>
+        </nav>
+    </div>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Sessao.Mudou += AoMudar;
+        await Sessao.IniciarAsync();
+    }
+
+    private void AoMudar() => _ = InvokeAsync(StateHasChanged);
+
+    private Task Sair() => Sessao.SairAsync();
+
+    public void Dispose() => Sessao.Mudou -= AoMudar;
+}
