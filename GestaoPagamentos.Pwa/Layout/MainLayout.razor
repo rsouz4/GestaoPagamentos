@@ -29,13 +29,21 @@ else
         }
 
         <nav class="abas" aria-label="Navegação principal">
-            <NavLink href="" Match="NavLinkMatch.All"><span class="aba-icone">📊</span>Início</NavLink>
-            <NavLink href="dividas"><span class="aba-icone">💳</span>Dívidas</NavLink>
-            <NavLink href="devedores"><span class="aba-icone">👤</span>Devedores</NavLink>
-            <NavLink href="notificacoes">
-                <span class="aba-icone">🔔@if (_pendentes > 0){<span class="selo">@_pendentes</span>}</span>Avisos
+            <NavLink href="" Match="NavLinkMatch.All">
+                <span class="aba-icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5.5h4V20"/></svg></span>Início
             </NavLink>
-            <NavLink href="configuracoes"><span class="aba-icone">⚙️</span>Ajustes</NavLink>
+            <NavLink href="dividas">
+                <span class="aba-icone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg></span>Dívidas
+            </NavLink>
+            <NavLink href="devedores">
+                <span class="aba-icone"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>Devedores
+            </NavLink>
+            <NavLink href="notificacoes">
+                <span class="aba-icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>@if (_pendentes > 0){<span class="selo">@_pendentes</span>}</span>Avisos
+            </NavLink>
+            <NavLink href="configuracoes">
+                <span class="aba-icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span>Ajustes
+            </NavLink>
         </nav>
     </div>
 }

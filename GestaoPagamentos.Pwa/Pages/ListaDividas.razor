@@ -7,8 +7,13 @@
 
 <div class="linha-titulo">
     <h2>Dívidas</h2>
-    <a class="botao-leve" href="dividas/nova">+ Nova dívida</a>
 </div>
+
+@* Botão flutuante: fica ao alcance do polegar, acima da barra de abas. *@
+<a class="fab" href="dividas/nova" aria-label="Nova dívida">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span>Nova dívida</span>
+</a>
 
 <div class="chips" role="tablist">
     @foreach (var f in _filtros)

@@ -5,7 +5,9 @@
 
 <div class="linha-titulo">
     <h2>Resumo</h2>
-    <button class="botao-leve" @onclick="CarregarAsync" disabled="@_carregando">Atualizar</button>
+    <button class="botao-icone" @onclick="CarregarAsync" disabled="@_carregando" aria-label="Atualizar" title="Atualizar">
+        <svg class="@(_carregando ? "girando-icone" : null)" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>
+    </button>
 </div>
 
 @if (_carregando && _resumo is null)
@@ -22,22 +24,23 @@ else if (_erro is not null)
 }
 else if (_resumo is not null)
 {
-    <div class="grade">
-        <div class="cartao indicador">
-            <span class="rotulo">A receber</span>
-            <strong>@Formato.Moeda(_resumo.TotalARreceber)</strong>
-        </div>
-        <div class="cartao indicador perigo">
-            <span class="rotulo">Em atraso</span>
-            <strong>@Formato.Moeda(_resumo.TotalEmAtraso)</strong>
-        </div>
-        <div class="cartao indicador sucesso">
-            <span class="rotulo">Recebido</span>
-            <strong>@Formato.Moeda(_resumo.TotalRecebido)</strong>
-        </div>
-        <div class="cartao indicador">
-            <span class="rotulo">Dívidas ativas</span>
-            <strong>@_resumo.DividasAtivas</strong>
+    @* O número que mais importa em destaque; os outros três logo abaixo, no mesmo cartão. *@
+    <div class="painel">
+        <span class="rotulo">A receber</span>
+        <strong class="painel-valor">@Formato.Moeda(_resumo.TotalARreceber)</strong>
+        <div class="painel-linha">
+            <div class="painel-item perigo">
+                <span>Em atraso</span>
+                <strong>@Formato.Moeda(_resumo.TotalEmAtraso)</strong>
+            </div>
+            <div class="painel-item sucesso">
+                <span>Recebido</span>
+                <strong>@Formato.Moeda(_resumo.TotalRecebido)</strong>
+            </div>
+            <div class="painel-item">
+                <span>Dívidas ativas</span>
+                <strong>@_resumo.DividasAtivas</strong>
+            </div>
         </div>
     </div>
 

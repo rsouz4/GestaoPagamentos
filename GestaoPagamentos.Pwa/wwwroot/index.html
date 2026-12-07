@@ -36,8 +36,98 @@
         <a href="." class="reload">Recarregar</a>
         <span class="dismiss">🗙</span>
     </div>
+    <div id="faixa-offline" class="faixa" role="status">Sem internet. Os dados voltam quando a conexão voltar.</div>
+    <div id="faixa-atualizar" class="faixa" role="status">
+        Nova versão disponível
+        <button id="botao-atualizar" type="button">Atualizar</button>
+    </div>
+    <div id="puxar" aria-hidden="true"><span>↓</span></div>
+
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
-    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+    <script>
+        // Aviso de "sem internet": o app depende da nuvem, então avisa em vez de falhar em silêncio.
+        (function () {
+            var html = document.documentElement;
+            function atualizarRede() { html.classList.toggle('sem-internet', !navigator.onLine); }
+            addEventListener('online', atualizarRede);
+            addEventListener('offline', atualizarRede);
+            atualizarRede();
+        })();
+
+        // Service worker + aviso de nova versão. A versão nova baixa sozinha; ao tocar em "Atualizar"
+        // ela assume o lugar da atual e a página recarrega.
+        if ('serviceWorker' in navigator) {
+            var recarregando = false;
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (recarregando) return;
+                recarregando = true;
+                location.reload();
+            });
+
+            navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(function (reg) {
+                function oferecer(worker) {
+                    document.getElementById('faixa-atualizar').classList.add('visivel');
+                    document.getElementById('botao-atualizar').onclick = function () { worker.postMessage('SKIP_WAITING'); };
+                }
+                if (reg.waiting && navigator.serviceWorker.controller) oferecer(reg.waiting);
+                reg.addEventListener('updatefound', function () {
+                    var novo = reg.installing;
+                    novo.addEventListener('statechange', function () {
+                        if (novo.state === 'installed' && navigator.serviceWorker.controller) oferecer(novo);
+                    });
+                });
+                // No app instalado a página fica aberta por dias: procura versão nova ao voltar para ele.
+                document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update(); });
+            });
+        }
+
+        // Puxar para atualizar. Só no app instalado, onde não existe botão de recarregar.
+        (function () {
+            var instalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+            if (!instalado) return;
+            var indicador = document.getElementById('puxar');
+            var icone = indicador.firstElementChild;
+            var inicio = null, puxado = 0;
+            var PRONTO = 64, MAXIMO = 80;
+
+            function reiniciar() {
+                inicio = null; puxado = 0;
+                indicador.className = '';
+                indicador.style.opacity = 0;
+                indicador.style.transform = 'translateY(-60px)';
+                icone.textContent = '↓';
+            }
+
+            addEventListener('touchstart', function (e) {
+                var alvo = e.target;
+                var ignorar = alvo.closest && alvo.closest('input, textarea, select, .chips');
+                inicio = (window.scrollY > 0 || e.touches.length !== 1 || ignorar) ? null : e.touches[0].clientY;
+            }, { passive: true });
+
+            addEventListener('touchmove', function (e) {
+                if (inicio === null) return;
+                var distancia = e.touches[0].clientY - inicio;
+                if (distancia <= 0 || window.scrollY > 0) { reiniciar(); return; }
+                puxado = Math.min(distancia * 0.5, MAXIMO);
+                indicador.style.opacity = Math.min(puxado / 40, 1);
+                indicador.style.transform = 'translateY(' + (puxado - 60) + 'px)';
+                indicador.classList.toggle('pronto', puxado >= PRONTO);
+                icone.textContent = puxado >= PRONTO ? '↑' : '↓';
+            }, { passive: true });
+
+            addEventListener('touchend', function () {
+                if (inicio !== null && puxado >= PRONTO) {
+                    indicador.classList.add('carregando');
+                    icone.textContent = '↻';
+                    location.reload();
+                } else {
+                    reiniciar();
+                }
+                inicio = null;
+            }, { passive: true });
+            addEventListener('touchcancel', reiniciar, { passive: true });
+        })();
+    </script>
 </body>
 
 </html>

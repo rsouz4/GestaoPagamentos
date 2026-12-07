@@ -322,3 +322,209 @@ a.divida { display: block; text-decoration: none; color: inherit; }
 .cronograma { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid rgba(37, 99, 235, .25); }
 .cronograma li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: .92rem; }
 .devedor-acoes .botao-leve { flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: .9rem; white-space: nowrap; }
+
+/* ---------- Toque e navegação no celular ---------- */
+
+/* Barra de abas: ícones desenhados (iguais em qualquer aparelho) e a aba atual em destaque. */
+.abas a .aba-icone {
+    display: flex; align-items: center; justify-content: center;
+    width: 56px; height: 30px; border-radius: 15px; transition: background .2s;
+}
+.abas a.active .aba-icone { background: #DBEAFE; }
+.aba-icone svg {
+    width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
+}
+.abas .selo { top: -4px; right: 2px; }
+
+/* Resposta imediata ao toque: o iPhone não mostra nada por conta própria. */
+.botao, .botao-leve, .botao-topo, .chip, .botao-cartao, a.item, .fab, .parcela-cabecalho {
+    transition: transform .08s ease, opacity .08s ease, background-color .15s;
+    touch-action: manipulation;
+}
+.botao:active:not(:disabled), .botao-leve:active, .chip:active, .fab:active { transform: scale(.97); }
+.botao-topo:active { background: rgba(255, 255, 255, .15); }
+.botao:active:not(:disabled) { opacity: .88; }
+a.item:active, button.botao-cartao:active, .parcela-cabecalho:active { background: #F1F5FF; }
+.abas a:active { background: #F1F5FF; }
+
+/* Botão flutuante: "Nova dívida" sempre ao alcance do polegar. */
+.fab {
+    position: fixed; right: 16px; bottom: calc(68px + var(--base-segura)); z-index: 4;
+    display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px 0 16px;
+    border-radius: 26px; color: #fff; text-decoration: none; font-weight: 600; font-size: 1rem;
+    background: linear-gradient(135deg, var(--azul-escuro), var(--azul));
+    box-shadow: 0 6px 18px rgba(30, 58, 138, .35);
+}
+.fab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.conteudo:has(.fab) { padding-bottom: calc(150px + var(--base-segura)); }
+
+/* Transição suave ao trocar de tela. */
+@keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.conteudo > * { animation: entra .2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+    .conteudo > *, .botao, .botao-leve, .chip, .fab { animation: none; transition: none; }
+}
+
+/* Faixas de aviso (sem internet e nova versão), controladas pelo script do index.html. */
+.faixa {
+    position: fixed; left: 0; right: 0; z-index: 20; display: none; align-items: center; justify-content: center;
+    gap: 12px; box-sizing: border-box; padding: 10px 16px; font-size: .9rem; color: #fff;
+}
+.faixa button {
+    min-height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 10px;
+    background: transparent; color: #fff; font: inherit; font-weight: 600;
+}
+#faixa-offline { top: 0; padding-top: calc(10px + var(--topo-seguro)); background: #92400E; }
+html.sem-internet #faixa-offline { display: flex; }
+#faixa-atualizar { bottom: calc(56px + var(--base-segura)); background: var(--azul-escuro); }
+#faixa-atualizar.visivel { display: flex; }
+
+/* Puxar para atualizar (só no app instalado, onde não existe botão de recarregar). */
+#puxar {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 15; display: flex; justify-content: center;
+    padding-top: calc(var(--topo-seguro) + 8px); pointer-events: none; opacity: 0;
+    transform: translateY(-60px);
+}
+#puxar span {
+    width: 40px; height: 40px; border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .2);
+    display: flex; align-items: center; justify-content: center; color: var(--azul); font-size: 1.3rem;
+}
+#puxar.pronto span { background: var(--azul); color: #fff; }
+#puxar.carregando span { animation: gira .8s linear infinite; }
+
+/* ---------- Refinamento visual ----------
+   Fundo neutro, cartões sem borda com sombra suave, títulos grandes no estilo do iPhone,
+   números alinhados e barra de abas translúcida. Fica no fim para sobrepor o que vem antes. */
+
+:root {
+    --fundo: #F3F5FA;
+    --borda: #E2E8F0;
+    --borda-campo: #CBD5E1;
+    --azul-claro: #EEF3FF;
+    --sombra: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 20px rgba(15, 23, 42, .06);
+}
+
+body { letter-spacing: -.005em; }
+
+/* Números de dinheiro com dígitos da mesma largura: colunas não "dançam". */
+.valor, .indicador strong, .painel strong, .hero-valor strong, .grade-3 strong, .divida-valores strong,
+.resumo-lista strong, .simulacao strong, .cronograma li, .parcela-valor, .devedor-numeros strong {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Títulos: o da tela grande, os de seção discretos. */
+.linha-titulo { margin: 4px 0 12px; min-height: 44px; }
+.linha-titulo h2, .conteudo > h2:first-child {
+    font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 12px;
+}
+.linha-titulo h2 { margin: 0; }
+.conteudo h2:not(:first-child) { font-size: 1.05rem; font-weight: 700; margin: 24px 0 10px; }
+.linha-titulo h2 + * { flex: 0 0 auto; }
+
+/* Topo mais enxuto. */
+.topo { padding: calc(8px + var(--topo-seguro)) 16px 8px; box-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset; }
+.topo h1 { font-size: 1rem; font-weight: 600; opacity: .95; }
+.botao-topo { min-height: 36px; border-color: rgba(255, 255, 255, .35); font-size: .9rem; }
+
+/* Cartões. */
+.cartao { border: 0; border-radius: 18px; box-shadow: var(--sombra); padding: 16px; }
+.cartao.erro-cartao { box-shadow: 0 0 0 1.5px var(--perigo), var(--sombra); }
+.parcela.selecionado { box-shadow: 0 0 0 2px var(--azul), var(--sombra); }
+.parcela { padding: 0; }
+
+/* Campos: fundo claro, anel azul ao focar (no lugar do contorno quadrado). */
+input[type=email], input[type=password], input[type=text], select, textarea,
+input[type=date], input[type=number], input[type=search], input[type=tel] {
+    border-color: var(--borda-campo); border-radius: 12px; background: #FBFCFE;
+    transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(37, 99, 235, .18);
+}
+.campo-moeda > span { border-color: var(--borda-campo); border-radius: 12px 0 0 12px; }
+.campo-moeda input { border-radius: 0 12px 12px 0 !important; }
+label { font-weight: 500; }
+
+/* Botões. */
+.botao { border-radius: 14px; box-shadow: 0 4px 14px rgba(37, 99, 235, .25); letter-spacing: .01em; }
+.botao:disabled { box-shadow: none; }
+.botao-secundario { box-shadow: none; background: var(--azul-claro); border: 0; }
+.botao-perigo { background: #FFF1F3; border: 0; }
+.botao-perigo-cheio { background: var(--perigo); color: #fff; box-shadow: 0 4px 14px rgba(190, 18, 60, .25); }
+.botao-leve {
+    border: 0; border-radius: 12px; background: var(--azul-claro); color: var(--azul); font-weight: 600;
+}
+.botao-icone {
+    width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 50%; background: #fff; color: var(--azul); box-shadow: var(--sombra);
+    touch-action: manipulation;
+}
+.botao-icone:active { transform: scale(.94); }
+.botao-icone svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.girando-icone { animation: gira .8s linear infinite; }
+
+/* Chips de filtro. */
+.chip { border: 0; background: #fff; color: var(--suave); font-weight: 500; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+.chip.ativo { box-shadow: 0 4px 12px rgba(37, 99, 235, .3); }
+
+/* Selos de status mais legíveis. */
+.pilula, .prazo { font-weight: 600; letter-spacing: .01em; padding: 3px 10px; }
+
+/* Início: painel com o total em destaque. */
+.painel {
+    position: relative; overflow: hidden; margin-bottom: 8px; padding: 20px 18px 16px; border-radius: 22px; color: #fff;
+    background: radial-gradient(120% 140% at 100% 0%, #3B82F6 0%, var(--azul) 35%, var(--azul-escuro) 100%);
+    box-shadow: 0 10px 30px rgba(30, 58, 138, .3);
+}
+.painel::after {
+    content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%;
+    background: rgba(255, 255, 255, .08);
+}
+.painel .rotulo { color: rgba(255, 255, 255, .8); }
+.painel-valor { display: block; margin: 4px 0 18px; font-size: 2.2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.painel-linha {
+    position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr .8fr; gap: 8px;
+    padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .18);
+}
+.painel-item span { display: block; font-size: .74rem; color: rgba(255, 255, 255, .75); }
+.painel-item strong { display: block; margin-top: 2px; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.painel-item.perigo strong { color: #FECDD3; }
+.painel-item.sucesso strong { color: #A7F3D0; }
+
+/* Lista de dívidas e detalhe. */
+.resumo-lista { border-radius: 20px; padding: 16px 18px; box-shadow: 0 8px 24px rgba(30, 58, 138, .25); }
+.hero { padding: 18px; }
+.hero-valor strong { font-size: 2.2rem; font-weight: 800; letter-spacing: -.02em; }
+.progresso { height: 10px; background: #E5EDFF; }
+.grade-3, .datas { border-top-color: var(--borda); }
+.data-tile { border-radius: 12px; }
+.filtro-ativo { background: var(--azul-claro); border-radius: 14px; }
+.simulacao { background: var(--azul-claro); border-radius: 16px; }
+.nota, .mensagem { background: #F6F8FC; }
+
+/* Barra de abas translúcida, como nos apps do iPhone. */
+.abas {
+    background: rgba(255, 255, 255, .86); border-top: 1px solid rgba(15, 23, 42, .06);
+    -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+}
+.abas a { color: #64748B; font-weight: 500; }
+.abas a.active .aba-icone { background: var(--azul-claro); }
+
+/* Aviso rápido (toast) escuro e translúcido. */
+.toast {
+    background: rgba(15, 23, 42, .88); border-radius: 14px; font-size: .95rem;
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+
+/* Tela de entrada. */
+.cartao.login { padding: 24px 20px; border-radius: 22px; }
+.logo { width: 56px; height: 56px; border-radius: 16px; box-shadow: 0 8px 20px rgba(37, 99, 235, .3); }
+
+/* Carregamento inicial com as cores do app. */
+.loading-progress circle { stroke: #E2E8F0; }
+.loading-progress circle:last-child { stroke: var(--azul); }
+.loading-progress-text { color: var(--suave); }
+
+/* Largura conta o padding e a borda: cartões com width 100% não passam da tela (antes empurravam a página para o lado). */
+*, *::before, *::after { box-sizing: border-box; }

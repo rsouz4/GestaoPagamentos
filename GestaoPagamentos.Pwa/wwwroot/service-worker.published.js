@@ -5,6 +5,8 @@ self.importScripts('./service-worker-assets.js');
 self.addEventListener('install', event => event.waitUntil(onInstall(event)));
 self.addEventListener('activate', event => event.waitUntil(onActivate(event)));
 self.addEventListener('fetch', event => event.respondWith(onFetch(event)));
+// A página pede para a versão nova assumir quando a pessoa toca em "Atualizar".
+self.addEventListener('message', event => { if (event.data === 'SKIP_WAITING') self.skipWaiting(); });
 
 const cacheNamePrefix = 'offline-cache-';
 const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
@@ -49,6 +51,17 @@ async function onFetch(event) {
         const request = shouldServeIndexHtml ? 'index.html' : event.request;
         const cache = await caches.open(cacheName);
         cachedResponse = await cache.match(request);
+
+        // Hosts como o Cloudflare Pages redirecionam /index.html para /. Essa resposta guardada
+        // fica marcada como "redirecionada" e o navegador recusa entregá-la em uma navegação
+        // (ERR_FAILED na segunda visita). Entrega uma cópia limpa, sem a marca.
+        if (cachedResponse && cachedResponse.redirected) {
+            cachedResponse = new Response(await cachedResponse.blob(), {
+                status: cachedResponse.status,
+                statusText: cachedResponse.statusText,
+                headers: cachedResponse.headers
+            });
+        }
     }
 
     return cachedResponse || fetch(event.request);
