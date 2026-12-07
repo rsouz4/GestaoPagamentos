@@ -30,6 +30,14 @@ var supabase = builder.Configuration.GetSection("Supabase").Get<SupabaseConfig>(
 
 builder.Services.AddSupabaseAutenticacao(supabase);
 builder.Services.AddSupabaseArmazenamento();
+
+// Cache das telas: a API passa por um envoltório que limpa o cache a cada gravação.
+builder.Services.AddSingleton<CacheDeTelas>();
+var apiOriginal = builder.Services.Last(d => d.ServiceType == typeof(IApiSupabase));
+builder.Services.Remove(apiOriginal);
+builder.Services.AddSingleton<IApiSupabase>(provedor => new ApiQueLimpaCache(
+    (IApiSupabase)apiOriginal.ImplementationFactory!(provedor),
+    provedor.GetRequiredService<CacheDeTelas>()));
 builder.Services.AddSingleton<ISessionStore, SessaoNoNavegador>();
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<ILauncher, LauncherSemAcao>();

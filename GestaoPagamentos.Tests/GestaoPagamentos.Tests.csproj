@@ -26,4 +26,10 @@
     <ProjectReference Include="..\GestaoPagamentos.Nuvem\GestaoPagamentos.Nuvem.csproj" />
   </ItemGroup>
 
+  <!-- O app do celular (Blazor WebAssembly) não é referenciado inteiro; só as classes testáveis dele. -->
+  <ItemGroup>
+    <Compile Include="..\GestaoPagamentos.Pwa\Servicos\CacheDeTelas.cs" Link="Pwa\CacheDeTelas.cs" />
+    <Compile Include="..\GestaoPagamentos.Pwa\Servicos\ApiQueLimpaCache.cs" Link="Pwa\ApiQueLimpaCache.cs" />
+  </ItemGroup>
+
 </Project>

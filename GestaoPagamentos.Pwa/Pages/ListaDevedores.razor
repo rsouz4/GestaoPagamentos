@@ -145,16 +145,25 @@ else
     private string? _email;
     private string? _observacao;
 
+    private sealed record DadosDevedores(IReadOnlyList<DevedorDto> Devedores, IReadOnlyList<DividaResumoDto> Dividas);
+
+    private string ChaveCache => $"devedores:{Entrada.NuloSeVazio(_filtro)}";
+
     protected override Task OnInitializedAsync() => BuscarAsync();
 
-    private Task BuscarAsync() => ExecutarAsync(CarregarAsync);
+    private Task BuscarAsync() => CarregarComCacheAsync(ChaveCache, LerAsync, Aplicar);
+
+    /// <summary>Depois de uma gravação nesta tela: lê de novo e aplica sempre.</summary>
+    private async Task CarregarAsync() => Aplicar(await BuscarEGuardarAsync(ChaveCache, LerAsync));
 
     /// <summary>Lê os devedores e, numa só consulta, as dívidas de todos, para somar por pessoa.</summary>
-    private async Task CarregarAsync()
+    private async Task<DadosDevedores> LerAsync() =>
+        new(await Servico.ListarAsync(Entrada.NuloSeVazio(_filtro)), await Dividas.ListarAsync());
+
+    private void Aplicar(DadosDevedores dados)
     {
-        _itens = await Servico.ListarAsync(Entrada.NuloSeVazio(_filtro));
-        var todas = await Dividas.ListarAsync();
-        _porDevedor = todas.GroupBy(x => x.DevedorId).ToDictionary(g => g.Key, g => g.ToList());
+        _itens = dados.Devedores;
+        _porDevedor = dados.Dividas.GroupBy(x => x.DevedorId).ToDictionary(g => g.Key, g => g.ToList());
     }
 
     private void Novo()

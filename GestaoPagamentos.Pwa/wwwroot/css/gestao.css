@@ -528,3 +528,8 @@ label { font-weight: 500; }
 
 /* Largura conta o padding e a borda: cartões com width 100% não passam da tela (antes empurravam a página para o lado). */
 *, *::before, *::after { box-sizing: border-box; }
+
+/* Topo: nome do app centralizado na tela, com o "Sair" à direita. */
+.topo { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.topo h1 { grid-column: 2; text-align: center; white-space: nowrap; }
+.topo .botao-topo { grid-column: 3; justify-self: end; }

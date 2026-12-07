@@ -127,23 +127,35 @@ else
         return CarregarAsync();
     }
 
-    private Task CarregarAsync() => ExecutarAsync(CarregarInternoAsync);
+    private sealed record DadosAvisos(Aba Aba, IReadOnlyList<NotificacaoDto> Lista);
 
-    private async Task CarregarInternoAsync()
+    private string ChaveCache => $"avisos:{_aba}";
+
+    private Task CarregarAsync() => CarregarComCacheAsync(ChaveCache, LerAsync, Aplicar);
+
+    /// <summary>Depois de uma gravação nesta tela: lê de novo e aplica sempre.</summary>
+    private async Task CarregarInternoAsync() => Aplicar(await BuscarEGuardarAsync(ChaveCache, LerAsync));
+
+    private async Task<DadosAvisos> LerAsync()
     {
-        if (_aba == Aba.Pendentes)
+        var aba = _aba; // a lista vai para a aba pedida, mesmo se a pessoa trocar de aba no meio
+        if (aba == Aba.Pendentes)
         {
-            var lista = await Servico.ListarAsync(StatusNotificacao.Pendente);
-            _pendentes = lista.Where(n => n.Tipo != TipoNotificacao.PagamentoRecebido).ToList();
+            var pendentes = await Servico.ListarAsync(StatusNotificacao.Pendente);
+            return new DadosAvisos(aba, pendentes.Where(n => n.Tipo != TipoNotificacao.PagamentoRecebido).ToList());
         }
-        else
-        {
-            var lista = await Servico.ListarAsync(StatusNotificacao.Enviada);
-            _enviados = lista
-                .Where(n => n.Tipo != TipoNotificacao.PagamentoRecebido)
-                .OrderByDescending(n => n.DataEnvio ?? n.DataGeracao)
-                .ToList();
-        }
+
+        var enviados = await Servico.ListarAsync(StatusNotificacao.Enviada);
+        return new DadosAvisos(aba, enviados
+            .Where(n => n.Tipo != TipoNotificacao.PagamentoRecebido)
+            .OrderByDescending(n => n.DataEnvio ?? n.DataGeracao)
+            .ToList());
+    }
+
+    private void Aplicar(DadosAvisos dados)
+    {
+        if (dados.Aba == Aba.Pendentes) _pendentes = dados.Lista;
+        else _enviados = dados.Lista;
     }
 
     private Task GerarAsync() => ExecutarAsync(async () =>

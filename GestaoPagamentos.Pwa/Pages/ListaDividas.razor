@@ -146,15 +146,24 @@ else
         return CarregarAsync();
     }
 
-    private Task CarregarAsync() => ExecutarAsync(async () =>
+    private Task CarregarAsync()
     {
-        _itens = null;
-        var lista = await Servico.ListarAsync(_filtro.Status, DevedorId);
+        if (Ocupado) return Task.CompletedTask;
 
-        // O que vence primeiro aparece primeiro; dívidas sem parcela aberta vão para o fim, as mais novas antes.
-        _itens = lista
-            .OrderBy(d => d.ProximoVencimento ?? DateOnly.MaxValue)
-            .ThenByDescending(d => d.DataEmprestimo)
-            .ToList();
-    });
+        // Sem nada guardado para este filtro, mostra o carregando em vez da lista do filtro anterior.
+        _itens = null;
+        return CarregarComCacheAsync(
+            $"dividas:{_filtro.Titulo}:{DevedorId}",
+            async () =>
+            {
+                var lista = await Servico.ListarAsync(_filtro.Status, DevedorId);
+
+                // O que vence primeiro aparece primeiro; dívidas sem parcela aberta vão para o fim, as mais novas antes.
+                return (IReadOnlyList<DividaResumoDto>)lista
+                    .OrderBy(d => d.ProximoVencimento ?? DateOnly.MaxValue)
+                    .ThenByDescending(d => d.DataEmprestimo)
+                    .ToList();
+            },
+            lista => _itens = lista);
+    }
 }

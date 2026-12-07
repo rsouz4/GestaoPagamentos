@@ -7,7 +7,7 @@ namespace GestaoPagamentos.Pwa.Servicos;
 /// Estado de login visto pela interface. Na abertura tenta reaproveitar a sessão guardada no navegador;
 /// sem ela, o app mostra a tela de login.
 /// </summary>
-public sealed class SessaoUsuario(IAuthService auth)
+public sealed class SessaoUsuario(IAuthService auth, CacheDeTelas cache)
 {
     public enum Situacao { Verificando, Deslogada, Logada }
 
@@ -31,6 +31,7 @@ public sealed class SessaoUsuario(IAuthService auth)
         var resultado = await auth.EntrarAsync(email, senha, manterConectado);
         if (resultado.Sucesso)
         {
+            cache.Limpar(); // dados de outra conta nunca aparecem para esta
             Estado = Situacao.Logada;
             Mudou?.Invoke();
         }
@@ -41,6 +42,7 @@ public sealed class SessaoUsuario(IAuthService auth)
     public async Task SairAsync()
     {
         await auth.SairAsync();
+        cache.Limpar();
         Estado = Situacao.Deslogada;
         Mudou?.Invoke();
     }

@@ -1,24 +1,25 @@
 ﻿@page "/"
+@inherits PaginaBase
 @inject RelatorioService Relatorios
 
 <PageTitle>Início</PageTitle>
 
 <div class="linha-titulo">
     <h2>Resumo</h2>
-    <button class="botao-icone" @onclick="CarregarAsync" disabled="@_carregando" aria-label="Atualizar" title="Atualizar">
-        <svg class="@(_carregando ? "girando-icone" : null)" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>
+    <button class="botao-icone" @onclick="CarregarAsync" disabled="@Ocupado" aria-label="Atualizar" title="Atualizar">
+        <svg class="@(Ocupado ? "girando-icone" : null)" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>
     </button>
 </div>
 
-@if (_carregando && _resumo is null)
+@if (Ocupado && _resumo is null)
 {
     <div class="girando" role="status" aria-label="Carregando"></div>
 }
-else if (_erro is not null)
+else if (Erro is not null)
 {
     <div class="cartao erro-cartao" role="alert">
         <strong>Não foi possível carregar.</strong>
-        <p>@_erro</p>
+        <p>@Erro</p>
         <button class="botao" @onclick="CarregarAsync">Tentar de novo</button>
     </div>
 }
@@ -66,29 +67,15 @@ else if (_resumo is not null)
 }
 
 @code {
+    private sealed record DadosInicio(ResumoDto Resumo, IReadOnlyList<ParcelaAtrasadaDto> Atrasadas);
+
     private ResumoDto? _resumo;
     private IReadOnlyList<ParcelaAtrasadaDto> _atrasadas = [];
-    private bool _carregando;
-    private string? _erro;
 
     protected override Task OnInitializedAsync() => CarregarAsync();
 
-    private async Task CarregarAsync()
-    {
-        _carregando = true;
-        _erro = null;
-        try
-        {
-            _resumo = await Relatorios.ObterResumoAsync();
-            _atrasadas = await Relatorios.ListarAtrasadosAsync();
-        }
-        catch (Exception ex)
-        {
-            _erro = ex.Message;
-        }
-        finally
-        {
-            _carregando = false;
-        }
-    }
+    private Task CarregarAsync() => CarregarComCacheAsync(
+        "inicio",
+        async () => new DadosInicio(await Relatorios.ObterResumoAsync(), await Relatorios.ListarAtrasadosAsync()),
+        dados => { _resumo = dados.Resumo; _atrasadas = dados.Atrasadas; });
 }

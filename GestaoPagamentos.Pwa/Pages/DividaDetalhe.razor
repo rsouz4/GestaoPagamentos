@@ -230,16 +230,25 @@ else
 
     protected override Task OnParametersSetAsync() => RecarregarAsync();
 
-    private Task RecarregarAsync() => ExecutarAsync(CarregarInternoAsync);
+    private string ChaveCache => $"divida:{Id}";
 
-    /// <summary>Lê a dívida de novo, mantendo a parcela aberta; sem ela, abre a primeira que ainda tem saldo.</summary>
-    private async Task CarregarInternoAsync()
+    private Task RecarregarAsync() => CarregarComCacheAsync(ChaveCache, BuscarAsync, Aplicar);
+
+    /// <summary>Depois de uma gravação nesta tela: lê de novo e aplica sempre.</summary>
+    private async Task CarregarInternoAsync() => Aplicar(await BuscarEGuardarAsync(ChaveCache, BuscarAsync));
+
+    private async Task<DividaDetalheDto> BuscarAsync()
     {
         var resultado = await Dividas.ObterAsync(Id);
-        if (!resultado.Sucesso) { Erro = resultado.Erro; return; }
+        if (!resultado.Sucesso) throw new InvalidOperationException(resultado.Erro);
+        return resultado.Valor!;
+    }
 
-        _divida = resultado.Valor;
-        _jurosTexto = (_divida!.TaxaJuros * 100m).ToString("0.##");
+    /// <summary>Mostra a dívida, mantendo a parcela aberta; sem ela, abre a primeira que ainda tem saldo.</summary>
+    private void Aplicar(DividaDetalheDto divida)
+    {
+        _divida = divida;
+        _jurosTexto = (_divida.TaxaJuros * 100m).ToString("0.##");
 
         var atual = _divida.Parcelas.FirstOrDefault(p => p.Id == _parcelaId)
                     ?? _divida.Parcelas.FirstOrDefault(p => p.ValorRestante > 0);

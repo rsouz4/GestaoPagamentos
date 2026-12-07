@@ -77,7 +77,7 @@
                     });
                 });
                 // No app instalado a página fica aberta por dias: procura versão nova ao voltar para ele.
-                document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update(); });
+                document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () { }); });
             });
         }
 
