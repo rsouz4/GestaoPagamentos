@@ -104,7 +104,7 @@ O `appsettings.json` do WPF traz o padrão (SQLite, sem login). Para usar o Supa
 - **Recebido**: pagamentos de dívidas não canceladas.
 
 ### Notificações (WhatsApp)
-- **Lembrete**: parcelas com vencimento entre hoje e `N` dias (padrão 3). **Atraso**: parcelas vencidas.
+- **Lembrete**: parcelas com vencimento entre hoje e `N` dias (padrão 3). **Vencimento**: parcelas que vencem hoje. **Atraso**: parcelas vencidas há 2 dias ou mais (no dia seguinte ao vencimento não sai aviso; a multa já corre).
 - Uma notificação por tipo/parcela; gerar atraso descarta lembretes pendentes; quitação descarta pendentes.
 - A mensagem é congelada na geração; marcada como enviada ao abrir a conversa (não confirma entrega/leitura).
 - Envio em lote com intervalo configurável (padrão 1.500 ms), ignora telefones inválidos; cancelável.

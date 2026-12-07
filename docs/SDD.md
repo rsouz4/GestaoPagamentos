@@ -184,9 +184,9 @@ No Supabase existem seis tabelas (`devedores`, `dividas`, `parcelas`, `pagamento
 
 ### 7.2 Geração da fila
 - Executada pelo auto-envio do WPF ao abrir o app e pelo botão de gerar na tela de Avisos do PWA. Não há geração periódica em segundo plano.
-- **Atraso:** parcela não quitada com vencimento anterior a hoje.
+- **Atraso:** parcela não quitada vencida há pelo menos 2 dias (`NotificacaoService.DiasDeAtrasoParaAviso`). No dia seguinte ao vencimento não é gerado aviso nenhum; a parcela já conta como atrasada e com multa, só o aviso espera.
 - **Vencimento:** parcela não quitada que vence hoje.
-- **Lembrete:** parcela não quitada que vence em até `DiasAntecedenciaLembrete` dias.
+- **Lembrete:** parcela não quitada que vence depois de hoje, em até `DiasAntecedenciaLembrete` dias.
 - Sem duplicidade por (ParcelaId, Tipo), em qualquer status: itens `Ignorada` ou `Enviada` não são regenerados.
 - Gerar atraso descarta lembretes pendentes da parcela. Parcela quitada ou dívida cancelada: notificações `Pendente` dela passam a `Descartada`.
 - A mensagem é gerada a partir do template e fica congelada na notificação; alterar o template não reescreve as mensagens existentes.

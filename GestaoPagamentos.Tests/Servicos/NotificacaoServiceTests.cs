@@ -45,6 +45,42 @@ public sealed class NotificacaoServiceTests : IDisposable
         Assert.Contains("vence em 25/11/2026", n.Mensagem);
     }
 
+    [Fact]
+    public async Task Gerar_UmDiaDepoisDoVencimento_NaoGeraNenhumAviso()
+    {
+        var devedor = await _a.CriarDevedorAsync();
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+
+        Assert.Equal(0, await _a.Notificacoes.GerarAsync());
+        Assert.Empty(await _a.Notificacoes.ListarAsync());
+    }
+
+    [Fact]
+    public async Task Gerar_DoisDiasDepoisDoVencimento_GeraOAtraso()
+    {
+        var devedor = await _a.CriarDevedorAsync();
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -GestaoPagamentos.Application.Notificacoes.NotificacaoService.DiasDeAtrasoParaAviso);
+
+        Assert.Equal(1, await _a.Notificacoes.GerarAsync());
+        Assert.Equal(TipoNotificacao.Atraso, Assert.Single(await _a.Notificacoes.ListarAsync()).Tipo);
+    }
+
+    [Fact]
+    public async Task Gerar_DoVencimentoAteOAtraso_EnviaUmAvisoNoDiaEOutroDoisDiasDepois()
+    {
+        var devedor = await _a.CriarDevedorAsync();
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: 0);
+
+        Assert.Equal(1, await _a.Notificacoes.GerarAsync()); // dia do vencimento
+        _a.Relogio.Agora = _a.Relogio.Agora.AddDays(1);
+        Assert.Equal(0, await _a.Notificacoes.GerarAsync()); // dia seguinte: folga
+        _a.Relogio.Agora = _a.Relogio.Agora.AddDays(1);
+        Assert.Equal(1, await _a.Notificacoes.GerarAsync()); // 2 dias depois: atraso
+
+        var tipos = (await _a.Notificacoes.ListarAsync()).Select(n => n.Tipo).OrderBy(t => t).ToList();
+        Assert.Equal([TipoNotificacao.Atraso, TipoNotificacao.Vencimento], tipos);
+    }
+
     [Theory]
     [InlineData(3, 1)]
     [InlineData(4, 0)]
@@ -75,7 +111,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Gerar_ChamadoDuasVezes_NaoDuplicaNotificacoes()
     {
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
 
         Assert.Equal(1, await _a.Notificacoes.GerarAsync());
         Assert.Equal(0, await _a.Notificacoes.GerarAsync());
@@ -89,7 +125,7 @@ public sealed class NotificacaoServiceTests : IDisposable
         await _a.CriarDividaAsync(devedor, diasAteVencimento: 1);
         Assert.Equal(1, await _a.Notificacoes.GerarAsync());
 
-        _a.Relogio.Agora = _a.Relogio.Agora.AddDays(2);
+        _a.Relogio.Agora = _a.Relogio.Agora.AddDays(3);
         var geradas = await _a.Notificacoes.GerarAsync();
 
         Assert.Equal(1, geradas);
@@ -103,8 +139,8 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Gerar_IgnoraDividasCanceladasEQuitadas()
     {
         var devedor = await _a.CriarDevedorAsync();
-        var cancelada = await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
-        var quitada = await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        var cancelada = await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
+        var quitada = await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Dividas.CancelarAsync(cancelada);
         var parcela = (await _a.ObterDividaAsync(quitada)).Parcelas[0];
         var pagamento = await _a.Pagamentos.RegistrarAsync(
@@ -118,7 +154,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task ContarPendentes_ConsideraSoAsPendentes()
     {
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.CriarDividaAsync(devedor, diasAteVencimento: -3);
         await _a.Notificacoes.GerarAsync();
         Assert.Equal(2, await _a.Notificacoes.ContarPendentesAsync());
@@ -139,7 +175,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Listar_FiltraPorTipoEStatus_EOrdenaPelaMaisRecente()
     {
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         _a.Relogio.Agora = _a.Relogio.Agora.AddHours(1);
         await _a.CriarDividaAsync(devedor, diasAteVencimento: 1);
@@ -159,7 +195,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Enviar_AbreOLinkDoWhatsAppEMarcaComoEnviada()
     {
         var devedor = await _a.CriarDevedorAsync("Maria", "(11) 98765-4321");
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync(StatusNotificacao.Pendente));
 
@@ -177,7 +213,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Enviar_ComMensagemEditada_UsaOTextoNovo()
     {
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync());
 
@@ -192,7 +228,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Enviar_TelefoneInvalido_FalhaEMantemPendente()
     {
         var devedor = await _a.CriarDevedorAsync("Maria", "123");
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync());
 
@@ -208,7 +244,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Enviar_QuandoNaoEstaPendente_Falha()
     {
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync());
         Assert.True((await _a.Notificacoes.EnviarAsync(n.Id)).Sucesso);
@@ -233,7 +269,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task Ignorar_MarcaComoIgnorada()
     {
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync());
 
@@ -257,7 +293,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task PrepararLote_TrazSoAtrasosPendentes()
     {
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.CriarDividaAsync(devedor, diasAteVencimento: 1);
         await _a.Notificacoes.GerarAsync();
 
@@ -271,7 +307,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     {
         await _a.Configuracoes.SalvarAsync(new ConfiguracaoDto(3, 0, "L", "A"));
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var lote = await _a.Notificacoes.PrepararLoteAtrasadosAsync();
@@ -293,8 +329,8 @@ public sealed class NotificacaoServiceTests : IDisposable
         await _a.Configuracoes.SalvarAsync(new ConfiguracaoDto(3, 0, "L", "A"));
         var bom = await _a.CriarDevedorAsync("Bom", "11987654321");
         var ruim = await _a.CriarDevedorAsync("Ruim", null);
-        await _a.CriarDividaAsync(bom, diasAteVencimento: -1);
-        await _a.CriarDividaAsync(ruim, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(bom, diasAteVencimento: -2);
+        await _a.CriarDividaAsync(ruim, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var lote = await _a.Notificacoes.PrepararLoteAtrasadosAsync();
 
@@ -308,7 +344,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task EnviarViaWhatsAppWeb_Sucesso_EnviaTelefoneNormalizadoEMarcaComoEnviada()
     {
         var devedor = await _a.CriarDevedorAsync("Maria", "11987654321");
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync());
 
@@ -326,7 +362,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     {
         _a.Automacao.Resultado = false;
         var devedor = await _a.CriarDevedorAsync();
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync());
 
@@ -340,7 +376,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task EnviarViaWhatsAppWeb_TelefoneInvalido_Lanca()
     {
         var devedor = await _a.CriarDevedorAsync("Maria", "123");
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.Notificacoes.GerarAsync();
         var n = Assert.Single(await _a.Notificacoes.ListarAsync());
 
@@ -358,7 +394,7 @@ public sealed class NotificacaoServiceTests : IDisposable
         foreach (var nome in new[] { "Ana", "Bia", "Caio" })
         {
             var devedor = await _a.CriarDevedorAsync(nome, "11987654321");
-            await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+            await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         }
 
         var iniciou = false;
@@ -378,7 +414,7 @@ public sealed class NotificacaoServiceTests : IDisposable
     public async Task EnviarPendentesViaWhatsAppWeb_ComLogin_EnviaAtrasoEVencimentoEMarcaComoEnviadas()
     {
         var devedor = await _a.CriarDevedorAsync("Maria", "11987654321");
-        await _a.CriarDividaAsync(devedor, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(devedor, diasAteVencimento: -2);
         await _a.CriarDividaAsync(devedor, diasAteVencimento: 0);
         await _a.CriarDividaAsync(devedor, diasAteVencimento: 2); // Lembrete: fora do envio automático
 
@@ -399,8 +435,8 @@ public sealed class NotificacaoServiceTests : IDisposable
     {
         var bom = await _a.CriarDevedorAsync("Bom", "11987654321");
         var ruim = await _a.CriarDevedorAsync("Ruim", "123");
-        await _a.CriarDividaAsync(ruim, diasAteVencimento: -1);
-        await _a.CriarDividaAsync(bom, diasAteVencimento: -1);
+        await _a.CriarDividaAsync(ruim, diasAteVencimento: -2);
+        await _a.CriarDividaAsync(bom, diasAteVencimento: -2);
 
         var r = await _a.Notificacoes.EnviarPendentesViaWhatsAppWebAsync(_a.Automacao, TimeSpan.Zero);
 

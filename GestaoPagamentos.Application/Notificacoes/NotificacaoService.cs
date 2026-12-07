@@ -16,6 +16,13 @@ public sealed class NotificacaoService(
 {
     private readonly ILogger _logger = logger;
 
+    /// <summary>
+    /// O aviso de atraso só é gerado (e enviado) a partir deste número de dias depois do vencimento.
+    /// No dia do vencimento sai o aviso de Vencimento; no dia seguinte não sai nada, para dar um dia de folga.
+    /// A parcela continua contando como atrasada (e com multa) desde o dia seguinte ao vencimento.
+    /// </summary>
+    public const int DiasDeAtrasoParaAviso = 2;
+
     public async Task<IReadOnlyList<NotificacaoDto>> ListarAsync(
         StatusNotificacao? status = null,
         TipoNotificacao? tipo = null,
@@ -115,9 +122,9 @@ public sealed class NotificacaoService(
             foreach (var parcela in divida.Parcelas.Where(p => !p.EstaQuitada))
             {
                 TipoNotificacao? tipo = null;
-                if (parcela.DataVencimento < hoje) tipo = TipoNotificacao.Atraso;
+                if (parcela.DataVencimento.AddDays(DiasDeAtrasoParaAviso) <= hoje) tipo = TipoNotificacao.Atraso;
                 else if (parcela.DataVencimento == hoje) tipo = TipoNotificacao.Vencimento;
-                else if (parcela.DataVencimento <= limiteLembrete) tipo = TipoNotificacao.Lembrete;
+                else if (parcela.DataVencimento > hoje && parcela.DataVencimento <= limiteLembrete) tipo = TipoNotificacao.Lembrete;
 
                 if (tipo is null) continue;
                 if (!existentes.Add((parcela.Id, tipo.Value))) continue;
