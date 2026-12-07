@@ -133,7 +133,29 @@ dotnet run --project GestaoPagamentos.Pwa --launch-profile http
 dotnet run --project GestaoPagamentos.Pwa --no-launch-profile --urls http://0.0.0.0:5134 -- --environment Development
 ```
 
-Preencha `Supabase:Url` e `Supabase:AnonKey` em `GestaoPagamentos.Pwa/wwwroot/appsettings.json` antes de entrar. Para uso fora de casa é preciso publicar o PWA em um host estático com HTTPS (por exemplo Cloudflare Pages); essa etapa ainda não foi feita. O iPhone só instala o PWA ("Adicionar à Tela de Início") por HTTPS.
+Preencha `Supabase:Url` e `Supabase:AnonKey` em `GestaoPagamentos.Pwa/wwwroot/appsettings.json` antes de entrar. O iPhone só instala o PWA ("Adicionar à Tela de Início") por HTTPS.
+
+#### Publicação (Cloudflare Pages)
+
+O PWA está publicado em **https://gestaoemprestimos.pages.dev** (projeto `gestaoemprestimos`, envio direto de arquivos; o nome não pode ser trocado depois). No iPhone, abra o endereço no Safari, entre com e-mail e senha e use Compartilhar > "Adicionar à Tela de Início".
+
+O `appsettings.json` do repositório fica **vazio** de propósito. A URL e a chave publicável do Supabase são colocadas só na pasta publicada, antes do deploy, porque editar o arquivo depois de publicar quebra a verificação de integridade do service worker. Para publicar uma nova versão:
+
+1. Publique em Release para uma pasta fora do repositório e preencha `Supabase:Url` e `Supabase:AnonKey` no `appsettings.json` dessa pasta (use a chave publicável, nunca a `service_role`):
+
+   ```powershell
+   dotnet publish GestaoPagamentos.Pwa -c Release -o C:\Projetos\publicacao-pwa\saida
+   ```
+
+2. Use a pasta `saida/wwwroot` como `site`, apague os arquivos `.br` e `.gz` e crie nela o arquivo `_redirects` com `/* /index.html 200` (faz os endereços diretos, como `/dividas`, não darem 404).
+3. Envie a pasta:
+
+   ```powershell
+   npx wrangler login   # só na primeira vez
+   npx wrangler pages deploy C:\Projetos\publicacao-pwa\site --project-name gestaoemprestimos --branch master
+   ```
+
+Não coloque a pasta publicada no repositório. O `.wrangler/` que o comando cria é só cache local.
 
 ### Testes contra o Supabase real
 

@@ -370,3 +370,6 @@ db/import/
 
 # PWA: URL e chave do Supabase de cada desenvolvedor, fora do repositório
 GestaoPagamentos.Pwa/wwwroot/appsettings.Development.json
+
+# Cache local do wrangler (Cloudflare)
+.wrangler/
